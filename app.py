@@ -356,7 +356,7 @@ def show_onboarding_modal():
                     st.rerun()
         with col_skip:
             if st.button("Skip for now", width="stretch"):
-                st.session_state["onboarding_dismissed"] = True
+                st.session_state["show_onboarding_modal"] = False
                 st.rerun()
 
     elif step == 2:
@@ -414,7 +414,7 @@ def show_onboarding_modal():
                     daily_minutes=daily_minutes,
                 )
                 database.save_student_model(student)
-                st.session_state["onboarding_dismissed"] = True
+                st.session_state["show_onboarding_modal"] = False
                 st.session_state["onboarding_step"] = 1
                 st.session_state["nav_page"] = "Diagnostic Quiz"
                 st.rerun()
@@ -1619,6 +1619,8 @@ def main():
 
     if "nav_page" not in st.session_state:
         st.session_state["nav_page"] = "Getting Started"
+    if "show_onboarding_modal" not in st.session_state:
+        st.session_state["show_onboarding_modal"] = len(database.load_students()) == 0
 
     page = st.sidebar.radio(
         "Navigation",
@@ -1626,14 +1628,15 @@ def main():
         format_func=lambda key: NAV_ITEMS[key],
         label_visibility="collapsed",
         key="nav_page",
+        on_change=lambda: st.session_state.update({"show_onboarding_modal": False}),
     )
     st.sidebar.divider()
     if st.sidebar.button("Guided Setup Wizard", width="stretch"):
         st.session_state["onboarding_step"] = 1
-        st.session_state["onboarding_dismissed"] = False
+        st.session_state["show_onboarding_modal"] = True
         st.rerun()
 
-    if not st.session_state.get("onboarding_dismissed", False):
+    if st.session_state.get("show_onboarding_modal", False):
         show_onboarding_modal()
     if page == "Getting Started":
         render_learning_guide_page()
