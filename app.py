@@ -34,30 +34,59 @@ def inject_saas_theme():
             max-width: 245px !important;
         }
         section[data-testid="stSidebar"] > div:first-child {
-            padding: 1.25rem 0.9rem;
+            padding: 0.9rem 0.85rem;
         }
         section[data-testid="stSidebar"] * {
             color: #E2E8F0 !important;
         }
-        section[data-testid="stSidebar"] .stRadio > div {
-            gap: 0.35rem;
+        section[data-testid="stSidebar"] h2 {
+            color: #FFFFFF !important;
+            font-size: 1.25rem !important;
+            margin: 0 !important;
+        }
+        section[data-testid="stSidebar"] hr {
+            margin: 0.6rem 0 !important;
+            border-color: rgba(148, 163, 184, 0.2) !important;
+        }
+        section[data-testid="stSidebar"] .stRadio [data-testid="stWidgetLabel"] {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 0.25rem 0.25rem 0.25rem !important;
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94A3B8 !important;
+        }
+        section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] {
+            gap: 0.3rem;
             width: 100%;
         }
-        section[data-testid="stSidebar"] .stRadio label {
+        section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label {
             width: 100%;
             display: flex;
             align-items: center;
             background-color: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 9px;
-            padding: 0.5rem 0.75rem;
+            padding: 0.45rem 0.75rem;
             margin: 0 !important;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
+            cursor: pointer;
             transition: all 0.15s ease-in-out;
         }
-        section[data-testid="stSidebar"] .stRadio label:hover {
+        section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label > div:first-child {
+            display: none !important;
+        }
+        section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:hover {
             background-color: rgba(79, 70, 229, 0.25);
             border-color: #6366F1;
+        }
+        section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label:has(input:checked) {
+            background-color: #4F46E5;
+            border-color: #6366F1;
+            color: #FFFFFF !important;
+            font-weight: 600;
         }
         /* Aligned Headings */
         h1 {
