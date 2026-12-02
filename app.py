@@ -1583,11 +1583,16 @@ LOGO_PATH = Path(__file__).resolve().parent / "assets" / "memento_logo.svg"
 
 def _render_sidebar_brand():
     """Render the custom MEMENTO SVG logo and wordmark in the sidebar."""
-    svg_markup = LOGO_PATH.read_text(encoding="utf-8") if LOGO_PATH.exists() else ""
-    st.sidebar.markdown(
+    svg_markup = (
+        LOGO_PATH.read_text(encoding="utf-8")
+        .replace('width="64" height="64"', 'width="38" height="38"')
+        if LOGO_PATH.exists()
+        else ""
+    )
+    st.sidebar.html(
         f"""
-        <div style="display:flex; align-items:center; gap:0.7rem; padding:0.15rem 0.1rem;">
-            <div style="width:38px; height:38px; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:0.7rem; padding:0.15rem 0.1rem; font-family:'Inter',sans-serif;">
+            <div style="width:38px; height:38px; flex-shrink:0; line-height:0;">
                 {svg_markup}
             </div>
             <div>
@@ -1599,8 +1604,7 @@ def _render_sidebar_brand():
                 </div>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
