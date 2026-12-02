@@ -790,5 +790,157 @@ class TestEndToEndStudentJourney(unittest.TestCase):
         self.assertEqual(lists_task.scheduled_date, "2026-12-06")
 
 
+class TestMultiSkillJourneys(unittest.TestCase):
+    """Tests for multi-skill curricula, schema migration, and independent journeys."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_multiskill.db"
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_all_five_skills_load_cleanly(self):
+        skills = planner.get_available_skills()
+        self.assertEqual(
+            skills,
+            ["Python", "LLMs / AI", "C++", "Web Design & Development", "Rust"],
+        )
+        for skill in skills:
+            topics = planner.load_topics(skill=skill)
+            self.assertGreaterEqual(len(topics), 5)
+            for topic in topics:
+                self.assertTrue(topic.objective)
+                self.assertTrue(topic.quiz_questions)
+                self.assertTrue(topic.get_example("Gaming"))
+
+    def test_legacy_schema_migration_preserves_existing_python_data(self):
+        # Create legacy tables without learning_journeys or journey_id
+        conn = database.get_connection(self.db_path)
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE students (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    goal TEXT NOT NULL,
+                    hobby TEXT NOT NULL,
+                    level TEXT NOT NULL,
+                    daily_minutes INTEGER NOT NULL
+                );
+                CREATE TABLE study_tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id INTEGER NOT NULL,
+                    topic_id TEXT NOT NULL,
+                    scheduled_date TEXT NOT NULL,
+                    task_type TEXT NOT NULL,
+                    duration_minutes INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                );
+                CREATE TABLE quiz_results (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id INTEGER NOT NULL,
+                    topic_id TEXT NOT NULL,
+                    quiz_type TEXT NOT NULL,
+                    score REAL NOT NULL,
+                    date_taken TEXT NOT NULL
+                );
+                CREATE TABLE exercise_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id INTEGER NOT NULL,
+                    topic_id TEXT NOT NULL,
+                    passed INTEGER NOT NULL,
+                    date_attempted TEXT NOT NULL
+                );
+                INSERT INTO students (name, goal, hobby, level, daily_minutes)
+                VALUES ('LegacyStudent', 'Python', 'Gaming', 'Beginner', 30);
+                INSERT INTO study_tasks (student_id, topic_id, scheduled_date, task_type, duration_minutes, status)
+                VALUES (1, 'variables', '2026-12-03', 'lesson', 15, 'completed');
+                INSERT INTO quiz_results (student_id, topic_id, quiz_type, score, date_taken)
+                VALUES (1, 'variables', 'diagnostic', 100.0, '2026-12-03');
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Run migration
+        database.create_tables(self.db_path)
+
+        journeys = database.get_journeys(1, db_path=self.db_path)
+        self.assertEqual(len(journeys), 1)
+        self.assertEqual(journeys[0]["skill"], "Python")
+
+        tasks = database.load_study_tasks(
+            1, journey_id=journeys[0]["id"], db_path=self.db_path
+        )
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0].status, "completed")
+
+        scores = database.get_latest_diagnostic_scores(
+            1, journey_id=journeys[0]["id"], db_path=self.db_path
+        )
+        self.assertEqual(scores["variables"], 100.0)
+
+    def test_multiple_independent_journeys_for_one_student(self):
+        database.create_tables(self.db_path)
+        student = Student("Sara", goal="Python", hobby="Music", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+
+        python_journey = database.get_journeys(student.id, db_path=self.db_path)[0]
+        rust_journey_id = database.create_journey(
+            student.id, "Rust", "Beginner", 45, db_path=self.db_path
+        )
+
+        # Diagnostic for Python (all gaps) vs Rust (all gaps)
+        py_topics = planner.load_topics(skill="Python")
+        rust_topics = planner.load_topics(skill="Rust")
+
+        app.evaluate_and_save_diagnostic(
+            student,
+            py_topics,
+            {f"{t.topic_id}_{i}": "wrong" for t in py_topics for i in range(len(t.quiz_questions))},
+            date_taken="2026-12-03",
+            journey_id=python_journey["id"],
+            db_path=self.db_path,
+        )
+        app.evaluate_and_save_diagnostic(
+            student,
+            rust_topics,
+            {f"{t.topic_id}_{i}": "wrong" for t in rust_topics for i in range(len(t.quiz_questions))},
+            date_taken="2026-12-03",
+            journey_id=rust_journey_id,
+            db_path=self.db_path,
+        )
+
+        py_plan = app.generate_plan_if_missing(
+            student,
+            start_date="2026-12-03",
+            skill="Python",
+            journey_id=python_journey["id"],
+            db_path=self.db_path,
+        )
+        rust_plan = app.generate_plan_if_missing(
+            student,
+            start_date="2026-12-03",
+            skill="Rust",
+            journey_id=rust_journey_id,
+            db_path=self.db_path,
+        )
+
+        self.assertEqual(len(py_plan["tasks"]), 8)
+        self.assertEqual(len(rust_plan["tasks"]), 5)
+
+        # Complete first Rust task only
+        app.complete_study_task(rust_plan["tasks"][0], db_path=self.db_path)
+
+        overview = app.build_all_journeys_overview(student.id, db_path=self.db_path)
+        self.assertEqual(len(overview), 2)
+        py_row = overview[overview["Skill"] == "Python"].iloc[0]
+        rust_row = overview[overview["Skill"] == "Rust"].iloc[0]
+        self.assertEqual(py_row["Progress (%)"], 0.0)
+        self.assertEqual(rust_row["Progress (%)"], 20.0)
+
+
 if __name__ == "__main__":
     unittest.main()

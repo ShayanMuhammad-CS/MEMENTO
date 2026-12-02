@@ -1,4 +1,5 @@
-[
+{
+  "Python": [
   {
     "topic_id": "variables",
     "title": "Variables",
@@ -289,4 +290,713 @@
     ],
     "estimated_minutes": 20
   }
-]
+  ],
+  "LLMs / AI": [
+    {
+      "topic_id": "ai_tokens_embeddings",
+      "title": "Tokens & Embeddings",
+      "objective": "Understand how language models split text into tokens and represent meaning as numeric vectors (embeddings).",
+      "lesson_text": "Large Language Models (LLMs) do not read characters directly; they break text into small chunks called tokens (words or sub-words). Embeddings convert tokens or sentences into lists of numbers so similar ideas have close vectors.",
+      "hobby_examples": {
+        "Gaming": "tokens = ['Quest', 'Log', ':', 'Find', 'Sword']\nprint('Token count:', len(tokens))  # 5",
+        "Music": "tokens = ['Chorus', ':', 'Play', 'Guitar']\nprint('Token count:', len(tokens))  # 4",
+        "Sports": "tokens = ['Goal', 'in', 'extra', 'time']\nprint('Token count:', len(tokens))  # 4",
+        "Default": "tokens = ['Hello', 'world', '!']\nprint('Token count:', len(tokens))  # 3"
+      },
+      "exercise": {
+        "prompt": "Count the number of tokens in the list ['AI', 'uses', 'tokens', 'daily'] and print the count.",
+        "hobby_prompts": {
+          "Gaming": "Count the tokens in ['Boss', 'battle', 'starts', 'now'] and print len().",
+          "Music": "Count the tokens in ['Drop', 'the', 'bass', 'now'] and print len().",
+          "Sports": "Count the tokens in ['Final', 'whistle', 'blows', 'now'] and print len().",
+          "Default": "Count the tokens in ['AI', 'uses', 'tokens', 'daily'] and print len()."
+        },
+        "expected_output": "4"
+      },
+      "quiz_questions": [
+        {
+          "question": "What is a token in a Large Language Model?",
+          "options": ["A GPU chip", "A chunk of text such as a word or sub-word", "A database table", "A password key"],
+          "answer": "A chunk of text such as a word or sub-word"
+        },
+        {
+          "question": "What do text embeddings represent?",
+          "options": ["File sizes", "Numeric vectors capturing semantic meaning", "HTML tags", "CPU clock speed"],
+          "answer": "Numeric vectors capturing semantic meaning"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "ai_prompt_engineering",
+      "title": "Prompt Engineering",
+      "objective": "Write clear, structured prompts with role, context, constraints, and output format.",
+      "lesson_text": "Prompt engineering is designing clear instructions for a model. Including the task, audience, constraints (like length), and desired output format (such as bullet points or JSON) reduces ambiguity.",
+      "hobby_examples": {
+        "Gaming": "prompt = 'List 3 RPG quest ideas in 1 sentence each.'",
+        "Music": "prompt = 'Suggest 3 chord progressions for a lo-fi track.'",
+        "Sports": "prompt = 'Summarize 3 warm-up drills in bullet points.'",
+        "Default": "prompt = 'Explain Python lists in 2 simple sentences.'"
+      },
+      "exercise": {
+        "prompt": "Which key element specifies how the model should structure its reply (e.g., JSON or bullet list)?",
+        "hobby_prompts": {
+          "Gaming": "Name the prompt part that specifies structure (e.g., JSON or table): 'output format'.",
+          "Music": "Name the prompt part that specifies structure (e.g., chord chart): 'output format'.",
+          "Sports": "Name the prompt part that specifies structure (e.g., table): 'output format'.",
+          "Default": "Enter the two-word term for specifying reply structure: 'output format'."
+        },
+        "expected_output": "output format"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which prompt is least ambiguous?",
+          "options": ["Tell me stuff", "Explain loops in 3 bullet points for a beginner", "Code?", "Write something"],
+          "answer": "Explain loops in 3 bullet points for a beginner"
+        },
+        {
+          "question": "What does providing few-shot examples in a prompt do?",
+          "options": ["Deletes the model", "Demonstrates the desired input-output pattern", "Increases disk usage", "Disables tokenization"],
+          "answer": "Demonstrates the desired input-output pattern"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "ai_rag_basics",
+      "title": "Retrieval-Augmented Generation",
+      "objective": "Understand how RAG retrieves relevant local documents before generating an answer.",
+      "lesson_text": "Retrieval-Augmented Generation (RAG) improves accuracy by searching a knowledge base for relevant passages first, then passing those passages as context into the prompt so answers are grounded in real documents.",
+      "hobby_examples": {
+        "Gaming": "# Retrieve game lore page -> pass lore into prompt -> answer player question",
+        "Music": "# Retrieve song lyrics -> pass lyrics into prompt -> explain meaning",
+        "Sports": "# Retrieve rulebook section -> pass rule into prompt -> explain foul",
+        "Default": "# Retrieve relevant notes -> include in prompt -> generate grounded answer"
+      },
+      "exercise": {
+        "prompt": "What are the two main phases of RAG? Enter 'retrieve and generate'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the two main phases of RAG: 'retrieve and generate'.",
+          "Music": "Enter the two main phases of RAG: 'retrieve and generate'.",
+          "Sports": "Enter the two main phases of RAG: 'retrieve and generate'.",
+          "Default": "Enter the two main phases of RAG: 'retrieve and generate'."
+        },
+        "expected_output": "retrieve and generate"
+      },
+      "quiz_questions": [
+        {
+          "question": "Why is RAG useful?",
+          "options": ["It grounds answers in specific, up-to-date documents", "It removes all memory usage", "It compiles C++ code", "It replaces SQLite"],
+          "answer": "It grounds answers in specific, up-to-date documents"
+        },
+        {
+          "question": "What happens before generation in a RAG pipeline?",
+          "options": ["Model deletion", "Document retrieval", "Image compression", "Screen rendering"],
+          "answer": "Document retrieval"
+        }
+      ],
+      "estimated_minutes": 25
+    },
+    {
+      "topic_id": "ai_eval_metrics",
+      "title": "Evaluation & Hallucinations",
+      "objective": "Recognize model hallucinations and apply basic accuracy and test-case evaluation.",
+      "lesson_text": "A hallucination occurs when a language model states false or unsupported information confidently. Evaluating outputs against known ground-truth test cases and checking citations helps catch errors early.",
+      "hobby_examples": {
+        "Gaming": "expected_hp = 100\nmodel_answer = 100\nprint(model_answer == expected_hp)  # True",
+        "Music": "expected_bpm = 120\nmodel_answer = 120\nprint(model_answer == expected_bpm)  # True",
+        "Sports": "expected_players = 11\nmodel_answer = 11\nprint(model_answer == expected_players)  # True",
+        "Default": "expected = 'Paris'\nmodel_answer = 'Paris'\nprint(model_answer == expected)  # True"
+      },
+      "exercise": {
+        "prompt": "If 4 out of 5 test cases pass, what is the pass percentage (number only)?",
+        "hobby_prompts": {
+          "Gaming": "If 4 of 5 NPC dialog checks pass, enter the pass percentage (e.g., 80).",
+          "Music": "If 4 of 5 lyric checks pass, enter the pass percentage (e.g., 80).",
+          "Sports": "If 4 of 5 rule checks pass, enter the pass percentage (e.g., 80).",
+          "Default": "If 4 of 5 evaluation cases pass, enter the pass percentage."
+        },
+        "expected_output": "80"
+      },
+      "quiz_questions": [
+        {
+          "question": "What is an LLM hallucination?",
+          "options": ["A syntax error", "A confident but factually false or unsupported output", "A fast response", "A missing import"],
+          "answer": "A confident but factually false or unsupported output"
+        },
+        {
+          "question": "How do you systematically check model quality?",
+          "options": ["Guess once", "Run a test set with expected ground-truth answers", "Ignore wrong outputs", "Increase font size"],
+          "answer": "Run a test set with expected ground-truth answers"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "ai_local_models",
+      "title": "Local Models & Privacy",
+      "objective": "Understand trade-offs between local offline models and cloud-hosted models.",
+      "lesson_text": "Running smaller quantized models locally keeps student data private and works offline, while larger cloud models require internet access and APIs. Choosing the right size balances speed, hardware limits, and privacy.",
+      "hobby_examples": {
+        "Gaming": "# Local NPC dialogue runs offline without sending player data externally",
+        "Music": "# Local lyric tagger runs on your laptop without internet",
+        "Sports": "# Local match-notes summarizer keeps team stats private",
+        "Default": "# Local model runs offline on personal hardware for privacy"
+      },
+      "exercise": {
+        "prompt": "Enter one key benefit of running a model locally: 'privacy'.",
+        "hobby_prompts": {
+          "Gaming": "Enter one key benefit of local models: 'privacy'.",
+          "Music": "Enter one key benefit of local models: 'privacy'.",
+          "Sports": "Enter one key benefit of local models: 'privacy'.",
+          "Default": "Enter one key benefit of local models: 'privacy'."
+        },
+        "expected_output": "privacy"
+      },
+      "quiz_questions": [
+        {
+          "question": "What is a major advantage of local offline models?",
+          "options": ["Data stays on your machine (privacy)", "Requires 100GB/s internet", "Cannot be tested", "Needs no RAM"],
+          "answer": "Data stays on your machine (privacy)"
+        },
+        {
+          "question": "What does quantization reduce in a local model?",
+          "options": ["Memory and compute requirements", "Number of CPU cores", "Screen brightness", "Disk partitions"],
+          "answer": "Memory and compute requirements"
+        }
+      ],
+      "estimated_minutes": 15
+    }
+  ],
+  "C++": [
+    {
+      "topic_id": "cpp_basics",
+      "title": "C++ Syntax & Variables",
+      "objective": "Declare typed variables and print output with std::cout in C++.",
+      "lesson_text": "C++ is a statically typed, compiled language. Every variable has an explicit type (such as int, double, std::string, or bool), and output is printed using std::cout << value << std::endl;",
+      "hobby_examples": {
+        "Gaming": "int health = 100;\nstd::cout << health << std::endl;  // 100",
+        "Music": "int bpm = 128;\nstd::cout << bpm << std::endl;  // 128",
+        "Sports": "int goals = 3;\nstd::cout << goals << std::endl;  // 3",
+        "Default": "int score = 42;\nstd::cout << score << std::endl;  // 42"
+      },
+      "exercise": {
+        "prompt": "What does 'int x = 5; std::cout << x + 3;' print?",
+        "hobby_prompts": {
+          "Gaming": "If 'int level = 5; std::cout << level + 3;', enter the printed output.",
+          "Music": "If 'int tracks = 5; std::cout << tracks + 3;', enter the printed output.",
+          "Sports": "If 'int points = 5; std::cout << points + 3;', enter the printed output.",
+          "Default": "If 'int x = 5; std::cout << x + 3;', enter the printed output."
+        },
+        "expected_output": "8"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which C++ stream is used to print output to the console?",
+          "options": ["std::cin", "std::cout", "print()", "console.log"],
+          "answer": "std::cout"
+        },
+        {
+          "question": "Must a C++ variable's type be declared before use?",
+          "options": ["Yes, C++ is statically typed", "No, never", "Only for strings", "Only inside loops"],
+          "answer": "Yes, C++ is statically typed"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "cpp_control_flow",
+      "title": "Conditionals & Loops",
+      "objective": "Use if/else statements and for/while loops in C++.",
+      "lesson_text": "C++ uses curly braces { } around blocks. A standard for loop has three parts: initialization, condition, and increment—for (int i = 0; i < 3; i++) { ... }.",
+      "hobby_examples": {
+        "Gaming": "for (int r = 1; r <= 3; r++) {\n    std::cout << r << std::endl;\n}",
+        "Music": "for (int b = 1; b <= 3; b++) {\n    std::cout << b << std::endl;\n}",
+        "Sports": "for (int lap = 1; lap <= 3; lap++) {\n    std::cout << lap << std::endl;\n}",
+        "Default": "for (int i = 1; i <= 3; i++) {\n    std::cout << i << std::endl;\n}"
+      },
+      "exercise": {
+        "prompt": "What is the final value of sum after: int sum = 0; for (int i = 1; i <= 3; i++) sum += i;?",
+        "hobby_prompts": {
+          "Gaming": "Points gained in rounds 1, 2, 3 are summed: enter total points.",
+          "Music": "Beats 1, 2, 3 are summed: enter total.",
+          "Sports": "Scores 1, 2, 3 are summed: enter total.",
+          "Default": "Enter the value of sum after adding 1 + 2 + 3."
+        },
+        "expected_output": "6"
+      },
+      "quiz_questions": [
+        {
+          "question": "What encloses code blocks in C++?",
+          "options": ["Indentation only", "Curly braces { }", "Square brackets [ ]", "Quotes"],
+          "answer": "Curly braces { }"
+        },
+        {
+          "question": "How many times does 'for (int i = 0; i < 5; i++)' run?",
+          "options": ["4", "5", "6", "0"],
+          "answer": "5"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "cpp_functions",
+      "title": "Functions & References",
+      "objective": "Define typed functions and pass parameters by value or reference (&) in C++.",
+      "lesson_text": "C++ functions declare a return type and parameter types, like int add(int a, int b). Passing by reference (int& x) lets a function modify the caller's variable directly without copying.",
+      "hobby_examples": {
+        "Gaming": "void heal(int& hp) { hp += 20; }",
+        "Music": "void boost(int& vol) { vol += 10; }",
+        "Sports": "void addGoal(int& goals) { goals += 1; }",
+        "Default": "int square(int n) { return n * n; }"
+      },
+      "exercise": {
+        "prompt": "What does square(4) return for 'int square(int n) { return n * n; }'?",
+        "hobby_prompts": {
+          "Gaming": "If 'int power(int n) { return n * n; }', enter power(4).",
+          "Music": "If 'int scale(int n) { return n * n; }', enter scale(4).",
+          "Sports": "If 'int bonus(int n) { return n * n; }', enter bonus(4).",
+          "Default": "Enter the return value of square(4)."
+        },
+        "expected_output": "16"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which symbol declares a reference parameter in C++?",
+          "options": ["*", "&", "@", "$"],
+          "answer": "&"
+        },
+        {
+          "question": "Which return type means a function returns no value?",
+          "options": ["None", "null", "void", "empty"],
+          "answer": "void"
+        }
+      ],
+      "estimated_minutes": 25
+    },
+    {
+      "topic_id": "cpp_arrays_vectors",
+      "title": "Arrays & std::vector",
+      "objective": "Store dynamic collections safely using std::vector in C++.",
+      "lesson_text": "std::vector<int> is a dynamic array in C++ that grows automatically with .push_back(value) and reports its length with .size().",
+      "hobby_examples": {
+        "Gaming": "std::vector<std::string> bag = {\"Sword\", \"Shield\"};\nbag.push_back(\"Potion\");",
+        "Music": "std::vector<int> tempos = {90, 120};\ntempos.push_back(140);",
+        "Sports": "std::vector<int> scores = {2, 1};\nscores.push_back(3);",
+        "Default": "std::vector<int> nums = {10, 20};\nnums.push_back(30);"
+      },
+      "exercise": {
+        "prompt": "If a std::vector has 2 elements and you call push_back once, what is .size()?",
+        "hobby_prompts": {
+          "Gaming": "Your inventory vector has 2 items and you push_back('Map'). Enter .size().",
+          "Music": "Your playlist vector has 2 songs and you push_back('Outro'). Enter .size().",
+          "Sports": "Your roster vector has 2 players and you push_back('Keeper'). Enter .size().",
+          "Default": "A vector has 2 elements and you call push_back once. Enter .size()."
+        },
+        "expected_output": "3"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which method adds an element to the end of a std::vector?",
+          "options": [".append()", ".push_back()", ".add()", ".insert_end()"],
+          "answer": ".push_back()"
+        },
+        {
+          "question": "Which header provides std::vector?",
+          "options": ["<iostream>", "<vector>", "<string>", "<cmath>"],
+          "answer": "<vector>"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "cpp_classes",
+      "title": "Classes & Objects",
+      "objective": "Encapsulate data and methods inside a C++ class with public/private access.",
+      "lesson_text": "A C++ class groups member variables (often private) and member functions (public) into a blueprint. Constructors initialize objects when they are created.",
+      "hobby_examples": {
+        "Gaming": "class Player { public: int hp = 100; };",
+        "Music": "class Track { public: int bpm = 120; };",
+        "Sports": "class Team { public: int wins = 5; };",
+        "Default": "class Counter { public: int value = 0; };"
+      },
+      "exercise": {
+        "prompt": "Which access specifier makes class members accessible from outside the class?",
+        "hobby_prompts": {
+          "Gaming": "Enter the C++ keyword that exposes class members externally: 'public'.",
+          "Music": "Enter the C++ keyword that exposes class members externally: 'public'.",
+          "Sports": "Enter the C++ keyword that exposes class members externally: 'public'.",
+          "Default": "Enter the C++ access specifier for external access: 'public'."
+        },
+        "expected_output": "public"
+      },
+      "quiz_questions": [
+        {
+          "question": "What is the default access level inside a C++ class?",
+          "options": ["public", "private", "protected", "global"],
+          "answer": "private"
+        },
+        {
+          "question": "What is a constructor in C++?",
+          "options": ["A loop", "A special function that initializes an object", "A header file", "A compiler flag"],
+          "answer": "A special function that initializes an object"
+        }
+      ],
+      "estimated_minutes": 25
+    }
+  ],
+  "Web Design & Development": [
+    {
+      "topic_id": "web_html",
+      "title": "Semantic HTML",
+      "objective": "Structure web pages clearly using semantic HTML5 elements.",
+      "lesson_text": "HTML defines web page structure. Semantic tags like <header>, <nav>, <main>, <article>, and <footer> describe the meaning of each section for browsers, search engines, and screen readers.",
+      "hobby_examples": {
+        "Gaming": "<main><h1>RPG Quest Guide</h1><p>Choose your class.</p></main>",
+        "Music": "<main><h1>Indie Album Hub</h1><p>Tracklist below.</p></main>",
+        "Sports": "<main><h1>Match Center</h1><p>Live fixture schedule.</p></main>",
+        "Default": "<main><h1>Welcome</h1><p>Structured content.</p></main>"
+      },
+      "exercise": {
+        "prompt": "Which HTML tag represents the main heading of a page? Enter 'h1'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the HTML tag name for the top page heading: 'h1'.",
+          "Music": "Enter the HTML tag name for the top page heading: 'h1'.",
+          "Sports": "Enter the HTML tag name for the top page heading: 'h1'.",
+          "Default": "Enter the HTML tag name for the top page heading: 'h1'."
+        },
+        "expected_output": "h1"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which tag is a semantic container for navigation links?",
+          "options": ["<div>", "<nav>", "<span>", "<b>"],
+          "answer": "<nav>"
+        },
+        {
+          "question": "Why are semantic HTML tags important?",
+          "options": ["They improve accessibility and document structure", "They replace CSS", "They run SQL queries", "They compile Python"],
+          "answer": "They improve accessibility and document structure"
+        }
+      ],
+      "estimated_minutes": 15
+    },
+    {
+      "topic_id": "web_css_layout",
+      "title": "CSS Flexbox & Grid",
+      "objective": "Align and arrange responsive page layouts using CSS Flexbox and Grid.",
+      "lesson_text": "CSS controls visual presentation. Flexbox (display: flex) excels at 1D row or column alignment, while CSS Grid (display: grid) handles 2D rows and columns cleanly.",
+      "hobby_examples": {
+        "Gaming": ".inventory-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }",
+        "Music": ".player-bar { display: flex; justify-content: space-between; align-items: center; }",
+        "Sports": ".scoreboard { display: flex; gap: 16px; align-items: center; }",
+        "Default": ".card-row { display: flex; gap: 16px; }"
+      },
+      "exercise": {
+        "prompt": "Which CSS property value turns a container into a Flexbox layout? Enter 'flex'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the display value for Flexbox: 'flex'.",
+          "Music": "Enter the display value for Flexbox: 'flex'.",
+          "Sports": "Enter the display value for Flexbox: 'flex'.",
+          "Default": "Enter the display value for Flexbox: 'flex'."
+        },
+        "expected_output": "flex"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which layout system is best suited for 2D rows and columns?",
+          "options": ["CSS Grid", "float", "inline", "z-index"],
+          "answer": "CSS Grid"
+        },
+        {
+          "question": "Which property adds space between Flexbox or Grid items?",
+          "options": ["gap", "font-size", "opacity", "border-style"],
+          "answer": "gap"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "web_responsive",
+      "title": "Responsive Design",
+      "objective": "Adapt layouts to mobile, tablet, and desktop screens using media queries.",
+      "lesson_text": "Responsive design ensures websites look great at any screen width using flexible units (%, rem, fr) and CSS @media queries such as @media (max-width: 768px).",
+      "hobby_examples": {
+        "Gaming": "@media (max-width: 768px) { .hud { flex-direction: column; } }",
+        "Music": "@media (max-width: 768px) { .playlist { grid-template-columns: 1fr; } }",
+        "Sports": "@media (max-width: 768px) { .stats { grid-template-columns: 1fr; } }",
+        "Default": "@media (max-width: 768px) { .container { padding: 1rem; } }"
+      },
+      "exercise": {
+        "prompt": "Which CSS at-rule applies styles only at specific screen widths? Enter '@media'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the CSS at-rule for responsive breakpoints: '@media'.",
+          "Music": "Enter the CSS at-rule for responsive breakpoints: '@media'.",
+          "Sports": "Enter the CSS at-rule for responsive breakpoints: '@media'.",
+          "Default": "Enter the CSS at-rule for responsive breakpoints: '@media'."
+        },
+        "expected_output": "@media"
+      },
+      "quiz_questions": [
+        {
+          "question": "What does '@media (max-width: 600px)' target?",
+          "options": ["Screens 600px wide or narrower", "Screens wider than 1200px", "Printers only", "Audio files"],
+          "answer": "Screens 600px wide or narrower"
+        },
+        {
+          "question": "Which unit scales relative to the root font size?",
+          "options": ["px", "rem", "cm", "pt"],
+          "answer": "rem"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "web_js_basics",
+      "title": "JavaScript Basics",
+      "objective": "Declare variables with const/let and write functions in JavaScript.",
+      "lesson_text": "JavaScript adds interactivity to web pages. Use const for values that should not be reassigned, let for values that change, and functions to group reusable behavior.",
+      "hobby_examples": {
+        "Gaming": "let score = 10;\nscore += 5;\nconsole.log(score);  // 15",
+        "Music": "const artist = 'Nova';\nlet track = 1;\nconsole.log(track);  // 1",
+        "Sports": "let goals = 2;\ngoals += 1;\nconsole.log(goals);  // 3",
+        "Default": "const site = 'MEMENTO';\nlet visits = 1;\nconsole.log(visits);"
+      },
+      "exercise": {
+        "prompt": "Which keyword declares a constant variable in JavaScript? Enter 'const'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the JS keyword for a constant variable: 'const'.",
+          "Music": "Enter the JS keyword for a constant variable: 'const'.",
+          "Sports": "Enter the JS keyword for a constant variable: 'const'.",
+          "Default": "Enter the JS keyword for a constant variable: 'const'."
+        },
+        "expected_output": "const"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which keyword allows variable reassignment in modern JavaScript?",
+          "options": ["const", "let", "final", "static"],
+          "answer": "let"
+        },
+        {
+          "question": "Which operator checks strict equality (value and type) in JavaScript?",
+          "options": ["=", "==", "===", "!="],
+          "answer": "==="
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "web_dom_events",
+      "title": "DOM & Events",
+      "objective": "Select HTML elements and respond to user clicks with addEventListener.",
+      "lesson_text": "The Document Object Model (DOM) represents the page as a tree of elements. JavaScript selects elements with document.querySelector() and listens for user actions with addEventListener('click', ...).",
+      "hobby_examples": {
+        "Gaming": "btn.addEventListener('click', () => console.log('Attack!'));",
+        "Music": "playBtn.addEventListener('click', () => console.log('Playing'));",
+        "Sports": "goalBtn.addEventListener('click', () => console.log('Goal!'));",
+        "Default": "btn.addEventListener('click', () => console.log('Clicked'));"
+      },
+      "exercise": {
+        "prompt": "Which method attaches an event handler to a DOM element? Enter 'addEventListener'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the DOM method name that listens for clicks: 'addEventListener'.",
+          "Music": "Enter the DOM method name that listens for clicks: 'addEventListener'.",
+          "Sports": "Enter the DOM method name that listens for clicks: 'addEventListener'.",
+          "Default": "Enter the DOM method name that listens for clicks: 'addEventListener'."
+        },
+        "expected_output": "addEventListener"
+      },
+      "quiz_questions": [
+        {
+          "question": "What does document.querySelector('#title') return?",
+          "options": ["The element with id='title'", "A CSS file", "A SQL table", "All images"],
+          "answer": "The element with id='title'"
+        },
+        {
+          "question": "Which event fires when a user clicks a button?",
+          "options": ["hover", "click", "load", "resize"],
+          "answer": "click"
+        }
+      ],
+      "estimated_minutes": 20
+    }
+  ],
+  "Rust": [
+    {
+      "topic_id": "rust_variables",
+      "title": "Variables & Mutability",
+      "objective": "Understand immutable-by-default variables and the mut keyword in Rust.",
+      "lesson_text": "In Rust, variables declared with let are immutable by default. Add the mut keyword (let mut x = 5;) when a value needs to change, helping prevent accidental bugs.",
+      "hobby_examples": {
+        "Gaming": "let mut hp = 100;\nhp -= 15;\nprintln!(\"{}\", hp);  // 85",
+        "Music": "let mut volume = 50;\nvolume += 10;\nprintln!(\"{}\", volume);  // 60",
+        "Sports": "let mut score = 1;\nscore += 2;\nprintln!(\"{}\", score);  // 3",
+        "Default": "let mut count = 1;\ncount += 1;\nprintln!(\"{}\", count);  // 2"
+      },
+      "exercise": {
+        "prompt": "Which Rust keyword makes a variable mutable? Enter 'mut'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the Rust keyword that makes 'hp' mutable: 'mut'.",
+          "Music": "Enter the Rust keyword that makes 'volume' mutable: 'mut'.",
+          "Sports": "Enter the Rust keyword that makes 'score' mutable: 'mut'.",
+          "Default": "Enter the Rust keyword that makes a variable mutable: 'mut'."
+        },
+        "expected_output": "mut"
+      },
+      "quiz_questions": [
+        {
+          "question": "Are variables declared with 'let x = 5;' mutable in Rust?",
+          "options": ["Yes", "No, they are immutable by default", "Only integers", "Only in main()"],
+          "answer": "No, they are immutable by default"
+        },
+        {
+          "question": "Which macro prints output with a newline in Rust?",
+          "options": ["print()", "println!()", "echo", "cout"],
+          "answer": "println!()"
+        }
+      ],
+      "estimated_minutes": 15
+    },
+    {
+      "topic_id": "rust_ownership",
+      "title": "Ownership & Borrowing",
+      "objective": "Understand Rust's ownership rules and immutable/mutable borrowing (&).",
+      "lesson_text": "Rust guarantees memory safety without a garbage collector using ownership: each value has one owner, and when the owner goes out of scope the value is dropped. You can lend access without moving ownership using references (&).",
+      "hobby_examples": {
+        "Gaming": "fn inspect_item(item: &String) { println!(\"{}\", item); }",
+        "Music": "fn show_song(title: &String) { println!(\"{}\", title); }",
+        "Sports": "fn show_team(name: &String) { println!(\"{}\", name); }",
+        "Default": "fn print_len(s: &String) { println!(\"{}\", s.len()); }"
+      },
+      "exercise": {
+        "prompt": "Which symbol creates a reference (borrow) in Rust? Enter '&'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the Rust symbol used to borrow a value: '&'.",
+          "Music": "Enter the Rust symbol used to borrow a value: '&'.",
+          "Sports": "Enter the Rust symbol used to borrow a value: '&'.",
+          "Default": "Enter the Rust symbol used to borrow a value: '&'."
+        },
+        "expected_output": "&"
+      },
+      "quiz_questions": [
+        {
+          "question": "How many owners can a value have at one time in Rust?",
+          "options": ["Unlimited", "One", "Two", "Zero"],
+          "answer": "One"
+        },
+        {
+          "question": "What does borrowing (&) allow?",
+          "options": ["Accessing a value without taking ownership", "Deleting memory manually", "Skipping compilation", "Using Python libraries"],
+          "answer": "Accessing a value without taking ownership"
+        }
+      ],
+      "estimated_minutes": 25
+    },
+    {
+      "topic_id": "rust_control_flow",
+      "title": "Match & Control Flow",
+      "objective": "Use if/else expressions and exhaustive match statements in Rust.",
+      "lesson_text": "In Rust, if/else and match are expressions that return values. The match keyword checks a value against patterns and requires every possible case to be handled.",
+      "hobby_examples": {
+        "Gaming": "let rank = match level { 1 => \"Novice\", _ => \"Hero\" };",
+        "Music": "let mood = match bpm { 60..=90 => \"Chill\", _ => \"Upbeat\" };",
+        "Sports": "let result = match goals { 0 => \"Draw\", _ => \"Win\" };",
+        "Default": "let label = match code { 200 => \"OK\", _ => \"Other\" };"
+      },
+      "exercise": {
+        "prompt": "Which pattern acts as the catch-all wildcard in a Rust match expression? Enter '_'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the wildcard pattern in Rust match: '_'.",
+          "Music": "Enter the wildcard pattern in Rust match: '_'.",
+          "Sports": "Enter the wildcard pattern in Rust match: '_'.",
+          "Default": "Enter the wildcard pattern in Rust match: '_'."
+        },
+        "expected_output": "_"
+      },
+      "quiz_questions": [
+        {
+          "question": "What must a Rust 'match' expression be?",
+          "options": ["Exhaustive (cover all possible values)", "Empty", "Inside a struct", "Mutable"],
+          "answer": "Exhaustive (cover all possible values)"
+        },
+        {
+          "question": "Can 'if' return a value in Rust?",
+          "options": ["Yes, it is an expression", "No, never", "Only for strings", "Only in tests"],
+          "answer": "Yes, it is an expression"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "rust_structs_enums",
+      "title": "Structs & Enums",
+      "objective": "Model custom data types using struct and enum in Rust.",
+      "lesson_text": "A struct groups named fields together (like a Student or Hero), while an enum defines a type that can be one of several variants (like Status::Pending or Status::Completed).",
+      "hobby_examples": {
+        "Gaming": "struct Hero { name: String, hp: u32 }",
+        "Music": "struct Song { title: String, bpm: u32 }",
+        "Sports": "struct Player { name: String, goals: u32 }",
+        "Default": "struct User { name: String, active: bool }"
+      },
+      "exercise": {
+        "prompt": "Which keyword defines a type with multiple variants in Rust? Enter 'enum'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the Rust keyword for variant types: 'enum'.",
+          "Music": "Enter the Rust keyword for variant types: 'enum'.",
+          "Sports": "Enter the Rust keyword for variant types: 'enum'.",
+          "Default": "Enter the Rust keyword for variant types: 'enum'."
+        },
+        "expected_output": "enum"
+      },
+      "quiz_questions": [
+        {
+          "question": "Which keyword groups named fields into a custom type in Rust?",
+          "options": ["class", "struct", "def", "object"],
+          "answer": "struct"
+        },
+        {
+          "question": "Where are methods for a Rust struct defined?",
+          "options": ["Inside an impl block", "Inside Cargo.toml", "Inside a comment", "Inside main() only"],
+          "answer": "Inside an impl block"
+        }
+      ],
+      "estimated_minutes": 20
+    },
+    {
+      "topic_id": "rust_error_handling",
+      "title": "Option & Result",
+      "objective": "Handle missing values and recoverable errors safely using Option and Result.",
+      "lesson_text": "Rust has no null pointer; instead it uses Option<T> (Some(value) or None) for optional values and Result<T, E> (Ok(value) or Err(error)) for operations that can fail.",
+      "hobby_examples": {
+        "Gaming": "let loot: Option<&str> = Some(\"Shield\");",
+        "Music": "let next_track: Option<&str> = None;",
+        "Sports": "let captain: Option<&str> = Some(\"Ali\");",
+        "Default": "let res: Result<i32, &str> = Ok(42);"
+      },
+      "exercise": {
+        "prompt": "Which Option variant represents the absence of a value in Rust? Enter 'None'.",
+        "hobby_prompts": {
+          "Gaming": "Enter the Option variant for empty loot: 'None'.",
+          "Music": "Enter the Option variant for no next track: 'None'.",
+          "Sports": "Enter the Option variant for no captain assigned: 'None'.",
+          "Default": "Enter the Option variant for a missing value: 'None'."
+        },
+        "expected_output": "None"
+      },
+      "quiz_questions": [
+        {
+          "question": "What are the two variants of Rust's Result<T, E>?",
+          "options": ["True and False", "Ok and Err", "Some and None", "Try and Catch"],
+          "answer": "Ok and Err"
+        },
+        {
+          "question": "Why does Rust use Option<T> instead of null?",
+          "options": ["To force handling of missing values at compile time", "To slow down programs", "To replace structs", "To format strings"],
+          "answer": "To force handling of missing values at compile time"
+        }
+      ],
+      "estimated_minutes": 20
+    }
+  ]
+}

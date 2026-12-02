@@ -1,4 +1,4 @@
-"""Streamlit education-platform UI for MEMENTO — Adaptive Personalized Learning."""
+"""Streamlit multi-skill education-platform UI for MEMENTO."""
 
 from datetime import date, timedelta
 import html
@@ -25,7 +25,6 @@ def inject_saas_theme():
     st.markdown(
         """
         <style>
-        /* Main canvas & centered max-width container */
         .stApp {
             background-color: #F8FAFC;
             color: #0F172A;
@@ -36,7 +35,6 @@ def inject_saas_theme():
             margin: 0 auto;
             padding: 1.5rem 2rem 2.5rem 2rem;
         }
-        /* Compact Navy Sidebar */
         section[data-testid="stSidebar"] {
             background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
             border-right: 1px solid #334155;
@@ -88,7 +86,6 @@ def inject_saas_theme():
             color: #FFFFFF !important;
             font-weight: 600;
         }
-        /* Typography & Page Header */
         h1 {
             font-size: 1.8rem !important;
             font-weight: 700 !important;
@@ -108,7 +105,6 @@ def inject_saas_theme():
             margin-top: 0;
             margin-bottom: 1.2rem;
         }
-        /* Cards & KPI Tiles */
         .memento-card {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -161,7 +157,6 @@ def inject_saas_theme():
         .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
         .badge-info    { background-color: #E0E7FF; color: #3730A3; }
         .badge-neutral { background-color: #F1F5F9; color: #334155; }
-        /* Consistent Buttons */
         .stButton > button, .stFormSubmitButton > button {
             background-color: #4F46E5;
             color: #FFFFFF;
@@ -175,7 +170,6 @@ def inject_saas_theme():
             background-color: #4338CA;
             color: #FFFFFF;
         }
-        /* Responsive adjustments */
         @media (max-width: 900px) {
             .block-container {
                 padding: 1rem 1rem 2rem 1rem;
@@ -231,7 +225,12 @@ def count_unanswered(topics, selected_answers):
 
 
 def evaluate_and_save_diagnostic(
-    student, topics, selected_answers, date_taken=None, db_path=database.DB_PATH
+    student,
+    topics,
+    selected_answers,
+    date_taken=None,
+    journey_id=None,
+    db_path=database.DB_PATH,
 ):
     """Grade selected quiz answers, evaluate gaps, and save results to SQLite."""
     missing = count_unanswered(topics, selected_answers)
@@ -261,40 +260,74 @@ def evaluate_and_save_diagnostic(
             quiz_type="diagnostic",
             score=info["score"],
             date_taken=date_str,
+            journey_id=journey_id,
             db_path=db_path,
         )
 
     return results
 
 
-def _select_student():
-    """Load saved students and render a consistent student selector."""
+def _select_student_and_journey():
+    """Render student and learning journey selectors using real SQLite records."""
     students = database.load_students()
     if not students:
         st.info("Please create a student profile first on the Profile Setup page.")
-        return None
-    return st.selectbox(
-        "Active Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id}) — {s.hobby} • {s.daily_minutes} min/day",
+        return None, None
+
+    col_s, col_j = st.columns(2, gap="medium")
+    with col_s:
+        selected_student = st.selectbox(
+            "Active Student",
+            students,
+            format_func=lambda s: f"{s.name} (ID: {s.id}) — {s.hobby}",
+        )
+
+    journeys = database.get_journeys(selected_student.id)
+    if not journeys:
+        jid = database.create_journey(
+            selected_student.id,
+            selected_student.goal,
+            selected_student.level,
+            selected_student.daily_minutes,
+        )
+        journeys = database.get_journeys(selected_student.id)
+
+    with col_j:
+        selected_journey = st.selectbox(
+            "Learning Journey",
+            journeys,
+            format_func=lambda j: (
+                f"{j['skill']} ({j['level']} • {j['daily_minutes']} min/day)"
+            ),
+        )
+
+    effective_student = Student(
+        name=selected_student.name,
+        goal=selected_journey["skill"],
+        hobby=selected_student.hobby,
+        level=selected_journey["level"],
+        daily_minutes=selected_journey["daily_minutes"],
+        student_id=selected_student.id,
     )
+    return effective_student, selected_journey
 
 
 def render_profile_page():
-    """Render the student onboarding form and registered student directory."""
+    """Render student onboarding, multi-journey creation, and student directory."""
     _render_page_header(
         "person",
-        "Student Profile",
-        "Set up your learning goal, hobby theme, skill level, and daily study time.",
+        "Student Profile & Learning Journeys",
+        "Register a student or start new independent journeys across Python, LLMs / AI, C++, Web Design & Development, and Rust.",
     )
 
+    skills = planner.get_available_skills()
     col_form, col_list = st.columns([1.15, 1], gap="large")
 
     with col_form:
-        st.subheader("Create New Profile")
+        st.subheader("Create New Student")
         with st.form("student_profile_form"):
             name = st.text_input("Student Name", placeholder="Enter your name")
-            goal = st.selectbox("Learning Goal", ["Python"])
+            goal = st.selectbox("Initial Learning Goal", skills)
             hobby = st.selectbox(
                 "Hobby / Interest", ["Gaming", "Music", "Sports", "Default"]
             )
@@ -318,29 +351,67 @@ def render_profile_page():
                     daily_minutes=daily_minutes,
                 )
                 student_id = database.save_student_model(student)
-                st.success(f"Profile saved for {student.name} (ID: {student_id})!")
+                st.success(
+                    f"Profile saved for {student.name} (ID: {student_id}) with {goal} journey!"
+                )
             except ValueError as err:
                 st.error(str(err))
 
+        students = database.load_students()
+        if students:
+            st.divider()
+            st.subheader("Start Another Learning Journey")
+            with st.form("new_journey_form"):
+                target_student = st.selectbox(
+                    "Select Existing Student",
+                    students,
+                    format_func=lambda s: f"{s.name} (ID: {s.id})",
+                )
+                new_skill = st.selectbox("New Skill Path", skills)
+                new_level = st.selectbox("Skill Level", ["Beginner", "Intermediate"])
+                new_minutes = st.number_input(
+                    "Daily Study Minutes for This Journey",
+                    min_value=10,
+                    max_value=240,
+                    value=30,
+                    step=5,
+                )
+                add_journey = st.form_submit_button(
+                    "Add Learning Journey", width="stretch"
+                )
+
+            if add_journey:
+                jid = database.create_journey(
+                    target_student.id, new_skill, new_level, new_minutes
+                )
+                st.success(
+                    f"Added {new_skill} journey (ID: {jid}) for {target_student.name}!"
+                )
+
     with col_list:
-        st.subheader("Registered Students")
+        st.subheader("Registered Students & Journeys")
         students = database.load_students()
         if not students:
             st.info("No student profiles yet. Create your first profile on the left.")
         else:
             for s in students:
+                journeys = database.get_journeys(s.id)
+                journey_badges = " ".join(
+                    _badge_html(
+                        f"{j['skill']} ({j['level']})",
+                        "info",
+                    )
+                    for j in journeys
+                )
                 st.markdown(
                     f"""
                     <div class="memento-card">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <strong>{html.escape(s.name)}</strong>
-                            {_badge_html(f"ID {s.id}", "info")}
+                            {_badge_html(f"ID {s.id} • {s.hobby}", "neutral")}
                         </div>
-                        <div style="margin-top:0.5rem; font-size:0.88rem; color:#475569;">
-                            Goal: <strong>{html.escape(s.goal)}</strong> &nbsp;•&nbsp;
-                            Hobby: <strong>{html.escape(s.hobby)}</strong> &nbsp;•&nbsp;
-                            Level: <strong>{html.escape(s.level)}</strong> &nbsp;•&nbsp;
-                            Daily: <strong>{s.daily_minutes} min</strong>
+                        <div style="margin-top:0.55rem; display:flex; flex-wrap:wrap; gap:0.35rem;">
+                            {journey_badges}
                         </div>
                     </div>
                     """,
@@ -377,23 +448,27 @@ def _render_diagnostic_summary(topics, results):
 
 
 def render_diagnostic_quiz_page():
-    """Render the Python diagnostic quiz and save topic-level results."""
+    """Render the skill-specific diagnostic quiz and save topic-level results."""
     _render_page_header(
         "quiz",
         "Diagnostic Quiz",
-        "Assess your baseline Python skills across 8 topics to identify knowledge gaps below 70%.",
+        "Assess your baseline skills for the selected learning journey to identify knowledge gaps below 70%.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    topics = planner.load_topics()
-    submitted_key = f"diagnostic_submitted_{selected_student.id}"
-    results_key = f"diagnostic_results_{selected_student.id}"
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    topics = planner.load_topics(skill=skill)
+    submitted_key = f"diagnostic_submitted_{selected_student.id}_{journey_id}"
+    results_key = f"diagnostic_results_{selected_student.id}_{journey_id}"
 
     if st.session_state.get(submitted_key):
-        st.info(f"Diagnostic quiz already submitted for {selected_student.name}.")
+        st.info(
+            f"{skill} diagnostic quiz already submitted for {selected_student.name}."
+        )
         _render_diagnostic_summary(topics, st.session_state[results_key])
         if st.button("Retake Diagnostic Quiz"):
             st.session_state.pop(submitted_key, None)
@@ -401,13 +476,14 @@ def render_diagnostic_quiz_page():
             st.rerun()
         return
 
-    with st.form("diagnostic_quiz_form"):
+    with st.form(f"diagnostic_quiz_form_{journey_id}"):
         selected_answers = {}
         for topic in topics:
             st.markdown(f"#### {topic.title}")
             for idx, question in enumerate(topic.quiz_questions):
-                key = f"{topic.topic_id}_{idx}"
-                selected_answers[key] = st.radio(
+                key = f"{journey_id}_{topic.topic_id}_{idx}"
+                ans_key = f"{topic.topic_id}_{idx}"
+                selected_answers[ans_key] = st.radio(
                     question["question"],
                     question["options"],
                     index=None,
@@ -426,21 +502,36 @@ def render_diagnostic_quiz_page():
             return
 
         results = evaluate_and_save_diagnostic(
-            selected_student, topics, selected_answers
+            selected_student,
+            topics,
+            selected_answers,
+            journey_id=journey_id,
         )
         st.session_state[submitted_key] = True
         st.session_state[results_key] = results
-        st.success(f"Diagnostic quiz results saved for {selected_student.name}!")
+        st.success(
+            f"{skill} diagnostic quiz results saved for {selected_student.name}!"
+        )
         _render_diagnostic_summary(topics, results)
 
 
-def generate_plan_if_missing(student, start_date=None, db_path=database.DB_PATH):
+def generate_plan_if_missing(
+    student,
+    start_date=None,
+    skill=None,
+    journey_id=None,
+    db_path=database.DB_PATH,
+):
     """Generate and save a personalized study plan only if one does not exist."""
-    existing_tasks = database.load_study_tasks(student.id, db_path=db_path)
+    existing_tasks = database.load_study_tasks(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
     if existing_tasks:
         return {"created": False, "tasks": existing_tasks, "reason": "exists"}
 
-    scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+    scores = database.get_latest_diagnostic_scores(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
     if not scores:
         return {"created": False, "tasks": [], "reason": "no_diagnostic"}
 
@@ -449,11 +540,14 @@ def generate_plan_if_missing(student, start_date=None, db_path=database.DB_PATH)
         student,
         start_date=start_date or date.today().isoformat(),
         diagnostic_answers=diagnostic_answers,
+        skill=skill or student.goal,
+        journey_id=journey_id,
         db_path=db_path,
     )
     return {
         "created": True,
         "tasks": plan["tasks"],
+        "journey_id": plan["journey_id"],
         "gap_topic_ids": plan["gap_topic_ids"],
         "mastered_topic_ids": plan["mastered_topic_ids"],
         "reason": "created",
@@ -479,10 +573,14 @@ def build_plan_dataframe(tasks, topics, hobby):
 
 
 def _render_plan_cards(tasks, topics, hobby):
-    """Render scheduled tasks in clean KPI cards and a calendar table."""
+    """Render scheduled tasks, KPI cards, and today's calendar reminders."""
     plan_df = build_plan_dataframe(tasks, topics, hobby)
     completed_count = sum(1 for t in tasks if t.status == "completed")
     pending_count = sum(1 for t in tasks if t.status == "pending")
+    today_str = date.today().isoformat()
+    due_today = [
+        t for t in tasks if t.status == "pending" and t.scheduled_date == today_str
+    ]
 
     c1, c2, c3, c4 = st.columns(4, gap="medium")
     with c1:
@@ -494,6 +592,11 @@ def _render_plan_cards(tasks, topics, hobby):
     with c4:
         _render_kpi_card("Hobby Theme", hobby, "Personalized examples", "#0EA5E9")
 
+    if due_today:
+        topic_map = {t.topic_id: t.title for t in topics}
+        names = ", ".join(topic_map.get(t.topic_id, t.topic_id) for t in due_today)
+        st.info(f"Today's Calendar Reminder ({today_str}): {names}")
+
     st.subheader("Study Calendar")
     st.dataframe(plan_df, width="stretch", hide_index=True)
 
@@ -503,40 +606,51 @@ def render_study_plan_page():
     _render_page_header(
         "calendar_month",
         "Personalized Study Plan",
-        "Follow your daily Python schedule built from diagnostic gaps and daily study availability.",
+        "Follow your daily schedule built from diagnostic gaps and your journey's daily study limit.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    topics = planner.load_topics()
-    existing_tasks = database.load_study_tasks(selected_student.id)
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    topics = planner.load_topics(skill=skill)
+    existing_tasks = database.load_study_tasks(
+        selected_student.id, journey_id=journey_id
+    )
 
     if existing_tasks:
-        st.info("Showing your existing saved study plan.")
+        st.info(f"Showing your saved {skill} study plan.")
         _render_plan_cards(existing_tasks, topics, selected_student.hobby)
         return
 
-    diagnostic_scores = database.get_latest_diagnostic_scores(selected_student.id)
+    diagnostic_scores = database.get_latest_diagnostic_scores(
+        selected_student.id, journey_id=journey_id
+    )
     if not diagnostic_scores:
         st.info(
-            "Please complete the Diagnostic Quiz first to generate your personalized study plan."
+            f"Please complete the {skill} Diagnostic Quiz first to generate your personalized study plan."
         )
         return
 
     start_date = st.date_input("Start Date", value=date.today())
     if st.button("Generate Personalized Study Plan"):
-        result = generate_plan_if_missing(selected_student, start_date=start_date)
+        result = generate_plan_if_missing(
+            selected_student,
+            start_date=start_date,
+            skill=skill,
+            journey_id=journey_id,
+        )
         if result["created"]:
             if result["tasks"]:
                 st.success(
-                    f"Created {len(result['tasks'])} study tasks for {selected_student.name}!"
+                    f"Created {len(result['tasks'])} {skill} study tasks for {selected_student.name}!"
                 )
                 _render_plan_cards(result["tasks"], topics, selected_student.hobby)
             else:
                 st.success(
-                    "Great job! You mastered all diagnostic topics—no gap tasks needed."
+                    f"Great job! You mastered all {skill} diagnostic topics—no gap tasks needed."
                 )
 
 
@@ -562,21 +676,23 @@ def render_lesson_learning_page():
     _render_page_header(
         "menu_book",
         "Lesson Learning",
-        "Study your scheduled topic with a clear learning objective and hobby-themed Python example.",
+        "Study your scheduled topic with a clear learning objective and hobby-themed example.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    tasks = database.load_study_tasks(selected_student.id)
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    tasks = database.load_study_tasks(selected_student.id, journey_id=journey_id)
     if not tasks:
         st.info(
-            "No scheduled study tasks found. Generate a Personalized Study Plan first."
+            f"No scheduled {skill} tasks found. Generate a Personalized Study Plan first."
         )
         return
 
-    topics = planner.load_topics()
+    topics = planner.load_topics(skill=skill)
     topic_map = {t.topic_id: t for t in topics}
 
     selected_task = st.selectbox(
@@ -617,8 +733,8 @@ def render_lesson_learning_page():
             unsafe_allow_html=True,
         )
         st.write(lesson["lesson_text"])
-        st.markdown(f"**Code Example ({selected_student.hobby} Theme):**")
-        st.code(lesson["example"], language="python")
+        st.markdown(f"**Example ({selected_student.hobby} Theme):**")
+        st.code(lesson["example"])
 
     with col_meta:
         st.markdown(
@@ -626,6 +742,7 @@ def render_lesson_learning_page():
             <div class="memento-card">
                 <div style="margin-bottom:0.6rem;"><strong>Session Details</strong></div>
                 <div style="font-size:0.9rem; color:#475569; line-height:1.8;">
+                    Skill Path: <strong>{html.escape(skill)}</strong><br/>
                     Estimated Time: <strong>{lesson['estimated_minutes']} min</strong><br/>
                     Scheduled Date: <strong>{html.escape(selected_task.scheduled_date)}</strong><br/>
                     Hobby Theme: <strong>{html.escape(selected_student.hobby)}</strong><br/>
@@ -668,7 +785,12 @@ def check_exercise_submission(topic, student_input):
 
 
 def submit_exercise_attempt(
-    student, topic, student_input, date_attempted=None, db_path=database.DB_PATH
+    student,
+    topic,
+    student_input,
+    date_attempted=None,
+    journey_id=None,
+    db_path=database.DB_PATH,
 ):
     """Validate, check, and save an exercise attempt to exercise_attempts."""
     if not (student_input or "").strip():
@@ -681,6 +803,7 @@ def submit_exercise_attempt(
         topic_id=topic.topic_id,
         passed=passed,
         date_attempted=date_str,
+        journey_id=journey_id,
         db_path=db_path,
     )
     return {
@@ -695,21 +818,23 @@ def render_exercise_practice_page():
     _render_page_header(
         "code",
         "Exercise Practice",
-        "Solve hobby-themed Python exercises and track your recent attempt history.",
+        "Solve hobby-themed exercises for your active journey and track your recent attempts.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    tasks = database.load_study_tasks(selected_student.id)
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    tasks = database.load_study_tasks(selected_student.id, journey_id=journey_id)
     if not tasks:
         st.info(
-            "No scheduled study tasks found. Generate a Personalized Study Plan first."
+            f"No scheduled {skill} tasks found. Generate a Personalized Study Plan first."
         )
         return
 
-    topics = planner.load_topics()
+    topics = planner.load_topics(skill=skill)
     topic_map = {t.topic_id: t for t in topics}
 
     selected_task = st.selectbox(
@@ -733,7 +858,7 @@ def render_exercise_practice_page():
             f"""
             <div class="memento-card">
                 <div style="margin-bottom:0.4rem;">
-                    {_badge_html(f"{selected_student.hobby} Theme", "info")}
+                    {_badge_html(f"{skill} • {selected_student.hobby} Theme", "info")}
                 </div>
                 <div style="font-size:0.98rem;">
                     {html.escape(get_exercise_prompt(topic, selected_student.hobby))}
@@ -743,7 +868,7 @@ def render_exercise_practice_page():
             unsafe_allow_html=True,
         )
 
-        with st.form("exercise_form"):
+        with st.form(f"exercise_form_{journey_id}"):
             student_input = st.text_area(
                 "Your Answer / Expected Output",
                 placeholder="Enter the expected output for this exercise...",
@@ -753,7 +878,12 @@ def render_exercise_practice_page():
 
         if submitted:
             try:
-                result = submit_exercise_attempt(selected_student, topic, student_input)
+                result = submit_exercise_attempt(
+                    selected_student,
+                    topic,
+                    student_input,
+                    journey_id=journey_id,
+                )
                 if result["passed"]:
                     st.success("Passed! Great job—your attempt has been saved.")
                 else:
@@ -766,7 +896,9 @@ def render_exercise_practice_page():
 
     with col_hist:
         st.subheader("Recent Attempts")
-        attempts = database.get_exercise_attempts(selected_student.id, topic.topic_id)
+        attempts = database.get_exercise_attempts(
+            selected_student.id, topic.topic_id, journey_id=journey_id
+        )
         if not attempts:
             st.info("No attempts recorded for this topic yet.")
         else:
@@ -786,14 +918,24 @@ def render_exercise_practice_page():
                 )
 
 
-def compute_progress_summary(student, topics, today=None, db_path=database.DB_PATH):
+def compute_progress_summary(
+    student, topics, today=None, journey_id=None, db_path=database.DB_PATH
+):
     """Calculate student progress metrics and diagnostic summary using Pandas."""
-    task_models = database.load_study_tasks(student.id, db_path=db_path)
+    task_models = database.load_study_tasks(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
     sync_missed_tasks(task_models, today=today, db_path=db_path)
 
-    tasks = database.get_study_tasks(student.id, db_path=db_path)
-    attempts = database.get_exercise_attempts(student.id, db_path=db_path)
-    diag_scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+    tasks = database.get_study_tasks(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
+    attempts = database.get_exercise_attempts(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
+    diag_scores = database.get_latest_diagnostic_scores(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
 
     tasks_df = pd.DataFrame(tasks)
     if tasks_df.empty:
@@ -868,21 +1010,55 @@ def compute_progress_summary(student, topics, today=None, db_path=database.DB_PA
     }
 
 
+def build_all_journeys_overview(student_id, db_path=database.DB_PATH):
+    """Return a Pandas DataFrame summarizing all learning journeys for a student."""
+    journeys = database.get_journeys(student_id, db_path=db_path)
+    rows = []
+    for j in journeys:
+        tasks = database.get_study_tasks(
+            student_id, journey_id=j["id"], db_path=db_path
+        )
+        total = len(tasks)
+        completed = sum(1 for t in tasks if t["status"] == "completed")
+        pct = round((completed / total) * 100.0, 1) if total > 0 else 0.0
+        rows.append(
+            {
+                "Skill": j["skill"],
+                "Level": j["level"],
+                "Daily Goal (min)": j["daily_minutes"],
+                "Completed": completed,
+                "Total Tasks": total,
+                "Progress (%)": pct,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def render_progress_dashboard_page():
-    """Render the Progress Dashboard using SQLite data and Pandas."""
+    """Render the Multi-Journey Progress Dashboard using SQLite data and Pandas."""
     _render_page_header(
         "monitoring",
         "Progress Dashboard",
-        "Monitor completed lessons, pending tasks, exercise accuracy, and diagnostic scores.",
+        "Monitor all learning journeys, completed lessons, exercise accuracy, and diagnostic scores.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    topics = planner.load_topics()
-    summary = compute_progress_summary(selected_student, topics)
+    overview_df = build_all_journeys_overview(selected_student.id)
+    if not overview_df.empty:
+        st.subheader("My Learning Journeys")
+        st.dataframe(overview_df, width="stretch", hide_index=True)
 
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    topics = planner.load_topics(skill=skill)
+    summary = compute_progress_summary(
+        selected_student, topics, journey_id=journey_id
+    )
+
+    st.subheader(f"{skill} Journey Details")
     has_any_activity = (
         summary["total_tasks"] > 0
         or summary["total_attempts"] > 0
@@ -890,7 +1066,7 @@ def render_progress_dashboard_page():
     )
     if not has_any_activity:
         st.info(
-            "No activity recorded yet for this student. Complete the Diagnostic Quiz, "
+            f"No activity recorded yet for {skill}. Complete the Diagnostic Quiz, "
             "generate a Personalized Study Plan, or try an Exercise to see your progress."
         )
         return
@@ -960,14 +1136,18 @@ def reschedule_task_to_future(task, new_date, today=None, db_path=database.DB_PA
 
 
 def get_revision_and_missed_data(
-    student, topics, today=None, db_path=database.DB_PATH
+    student, topics, today=None, journey_id=None, db_path=database.DB_PATH
 ):
     """Sync missed tasks and build revision recommendations without duplicating logic."""
-    tasks = database.load_study_tasks(student.id, db_path=db_path)
+    tasks = database.load_study_tasks(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
     sync_missed_tasks(tasks, today=today, db_path=db_path)
 
     missed_tasks = [t for t in tasks if t.status == "missed"]
-    diag_scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+    diag_scores = database.get_latest_diagnostic_scores(
+        student.id, journey_id=journey_id, db_path=db_path
+    )
 
     missed_by_topic = {}
     for task in missed_tasks:
@@ -1018,13 +1198,17 @@ def render_revision_and_missed_page():
         "Review topics scoring below 70%, check recommendations, and complete or reschedule missed tasks.",
     )
 
-    selected_student = _select_student()
+    selected_student, journey = _select_student_and_journey()
     if not selected_student:
         return
 
-    topics = planner.load_topics()
+    skill = journey["skill"]
+    journey_id = journey["id"]
+    topics = planner.load_topics(skill=skill)
     topic_map = {t.topic_id: t for t in topics}
-    data = get_revision_and_missed_data(selected_student, topics)
+    data = get_revision_and_missed_data(
+        selected_student, topics, journey_id=journey_id
+    )
 
     c1, c2, c3 = st.columns(3, gap="medium")
     with c1:
@@ -1037,7 +1221,7 @@ def render_revision_and_missed_page():
         )
     with c3:
         _render_kpi_card(
-            "Tracked Topics", len(data["recommendations"]), "In revision view", "#4F46E5"
+            "Tracked Topics", len(data["recommendations"]), f"{skill} journey", "#4F46E5"
         )
 
     col_gaps, col_recs = st.columns([1, 1.3], gap="large")
@@ -1128,7 +1312,7 @@ def main():
     database.create_tables()
 
     st.sidebar.markdown("## :material/school: MEMENTO")
-    st.sidebar.caption("Adaptive Python Learning")
+    st.sidebar.caption("Multi-Skill Learning Platform")
     st.sidebar.divider()
 
     page = st.sidebar.radio(
