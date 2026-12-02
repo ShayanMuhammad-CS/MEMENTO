@@ -986,5 +986,32 @@ class TestMultiSkillJourneys(unittest.TestCase):
         self.assertEqual(rust_row["Progress (%)"], 20.0)
 
 
+class TestThemeContrast(unittest.TestCase):
+    """Regression tests ensuring light theme and dark text contrast are enforced."""
+
+    def test_streamlit_config_enforces_light_theme(self):
+        config_path = Path(__file__).resolve().parent / ".streamlit" / "config.toml"
+        self.assertTrue(config_path.exists())
+        content = config_path.read_text(encoding="utf-8")
+        self.assertIn('base = "light"', content)
+        self.assertIn('textColor = "#0F172A"', content)
+        self.assertIn('backgroundColor = "#F8FAFC"', content)
+
+    def test_inject_saas_theme_sets_dark_text_for_main_content(self):
+        captured = []
+        original_markdown = app.st.markdown
+        app.st.markdown = lambda body, **kwargs: captured.append(body)
+        try:
+            app.inject_saas_theme()
+        finally:
+            app.st.markdown = original_markdown
+
+        self.assertEqual(len(captured), 1)
+        css = captured[0]
+        self.assertIn('[data-testid="stMain"] [data-testid="stWidgetLabel"]', css)
+        self.assertIn("color: #0F172A !important;", css)
+        self.assertIn(".memento-card", css)
+
+
 if __name__ == "__main__":
     unittest.main()

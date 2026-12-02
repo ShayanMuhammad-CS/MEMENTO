@@ -30,6 +30,29 @@ def inject_saas_theme():
             color: #0F172A;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
+        header[data-testid="stHeader"] {
+            background-color: #F8FAFC;
+            color: #0F172A;
+        }
+        [data-testid="stMain"] {
+            color: #0F172A;
+        }
+        [data-testid="stMain"] [data-testid="stWidgetLabel"],
+        [data-testid="stMain"] [data-testid="stWidgetLabel"] p,
+        [data-testid="stMain"] [data-testid="stWidgetLabel"] span,
+        [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMain"] [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMain"] [data-testid="stMarkdownContainer"] h4,
+        [data-testid="stMain"] .stRadio label,
+        [data-testid="stMain"] .stRadio label p,
+        [data-testid="stMain"] [data-testid="stMetricValue"],
+        [data-testid="stMain"] [data-testid="stMetricLabel"] {
+            color: #0F172A !important;
+        }
+        [data-testid="stMain"] [data-testid="stCaptionContainer"],
+        [data-testid="stMain"] [data-testid="stCaptionContainer"] p {
+            color: #475569 !important;
+        }
         .block-container {
             max-width: 1100px;
             margin: 0 auto;
@@ -107,11 +130,15 @@ def inject_saas_theme():
         }
         .memento-card {
             background-color: #FFFFFF;
+            color: #0F172A;
             border: 1px solid #E2E8F0;
             border-radius: 12px;
             padding: 1rem 1.15rem;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
             margin-bottom: 0.85rem;
+        }
+        .memento-card strong {
+            color: #0F172A;
         }
         .memento-kpi {
             background-color: #FFFFFF;
@@ -157,18 +184,32 @@ def inject_saas_theme():
         .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
         .badge-info    { background-color: #E0E7FF; color: #3730A3; }
         .badge-neutral { background-color: #F1F5F9; color: #334155; }
-        .stButton > button, .stFormSubmitButton > button {
+        [data-testid="stMain"] .stButton > button,
+        [data-testid="stMain"] .stFormSubmitButton > button {
             background-color: #4F46E5;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             border: none;
             border-radius: 9px;
             font-weight: 600;
             min-height: 2.65rem;
             padding: 0.45rem 1.1rem;
         }
-        .stButton > button:hover, .stFormSubmitButton > button:hover {
+        [data-testid="stMain"] .stButton > button *,
+        [data-testid="stMain"] .stFormSubmitButton > button *,
+        [data-testid="stMain"] .stButton > button [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMain"] .stFormSubmitButton > button [data-testid="stMarkdownContainer"] p {
+            color: #FFFFFF !important;
+        }
+        [data-testid="stMain"] .stButton > button:hover,
+        [data-testid="stMain"] .stFormSubmitButton > button:hover {
             background-color: #4338CA;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
+        }
+        [data-testid="stMain"] .stButton > button:hover *,
+        [data-testid="stMain"] .stFormSubmitButton > button:hover *,
+        [data-testid="stMain"] .stButton > button:hover [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMain"] .stFormSubmitButton > button:hover [data-testid="stMarkdownContainer"] p {
+            color: #FFFFFF !important;
         }
         @media (max-width: 900px) {
             .block-container {
