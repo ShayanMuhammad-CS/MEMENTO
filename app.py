@@ -1,12 +1,134 @@
-"""Streamlit interface for MEMENTO student onboarding and diagnostic quiz."""
+"""Streamlit SaaS interface for MEMENTO — Adaptive Personalized Learning Journey."""
 
 from datetime import date, timedelta
+import html
 import pandas as pd
 import streamlit as st
 
 import database
 from models import LearningManager, Student
 import planner
+
+
+def inject_saas_theme():
+    """Apply consistent navy-sidebar SaaS styling across all MEMENTO pages."""
+    st.markdown(
+        """
+        <style>
+        /* Main canvas */
+        .stApp {
+            background-color: #F8FAFC;
+            color: #0F172A;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        /* Navy Sidebar */
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
+            border-right: 1px solid #334155;
+        }
+        section[data-testid="stSidebar"] * {
+            color: #E2E8F0 !important;
+        }
+        section[data-testid="stSidebar"] .stRadio > div {
+            gap: 0.35rem;
+        }
+        section[data-testid="stSidebar"] .stRadio label {
+            background-color: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            border-radius: 10px;
+            padding: 0.55rem 0.85rem;
+            transition: all 0.15s ease-in-out;
+        }
+        section[data-testid="stSidebar"] .stRadio label:hover {
+            background-color: rgba(79, 70, 229, 0.25);
+            border-color: #6366F1;
+        }
+        /* Cards */
+        .memento-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 1.15rem 1.25rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            margin-bottom: 0.9rem;
+        }
+        .memento-kpi {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-top: 4px solid #4F46E5;
+            border-radius: 12px;
+            padding: 1rem 1.1rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+            margin-bottom: 0.75rem;
+        }
+        .memento-kpi-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748B;
+            margin-bottom: 0.25rem;
+        }
+        .memento-kpi-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.2;
+        }
+        .memento-kpi-sub {
+            font-size: 0.8rem;
+            color: #64748B;
+            margin-top: 0.25rem;
+        }
+        .memento-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-success { background-color: #DCFCE7; color: #166534; }
+        .badge-warning { background-color: #FEF3C7; color: #92400E; }
+        .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
+        .badge-info    { background-color: #E0E7FF; color: #3730A3; }
+        .badge-neutral { background-color: #F1F5F9; color: #334155; }
+        /* Primary Buttons */
+        .stButton > button, .stFormSubmitButton > button {
+            background-color: #4F46E5;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 9px;
+            font-weight: 600;
+            padding: 0.5rem 1.1rem;
+        }
+        .stButton > button:hover, .stFormSubmitButton > button:hover {
+            background-color: #4338CA;
+            color: #FFFFFF;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _badge_html(text, variant="neutral"):
+    """Return an HTML pill badge for status indicators."""
+    safe_text = html.escape(str(text))
+    return f'<span class="memento-badge badge-{variant}">{safe_text}</span>'
+
+
+def _render_kpi_card(label, value, subtext="", accent="#4F46E5"):
+    """Render a styled SaaS KPI metric card."""
+    st.markdown(
+        f"""
+        <div class="memento-kpi" style="border-top-color: {accent};">
+            <div class="memento-kpi-label">{html.escape(str(label))}</div>
+            <div class="memento-kpi-value">{html.escape(str(value))}</div>
+            <div class="memento-kpi-sub">{html.escape(str(subtext))}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def count_unanswered(topics, selected_answers):
@@ -64,78 +186,113 @@ def _select_student():
         st.info("Please create a student profile first on the Profile Setup page.")
         return None
     return st.selectbox(
-        "Select Student",
+        "Active Student",
         students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
+        format_func=lambda s: f"{s.name} (ID: {s.id}) — {s.hobby} • {s.daily_minutes} min/day",
     )
 
 
 def render_profile_page():
     """Render the welcome page and student profile form."""
-    st.title("MEMENTO")
-    st.subheader("Adaptive Personalized Learning Journey System")
-    st.write(
-        "Welcome! Set up your student profile below so MEMENTO can tailor your "
-        "Python learning roadmap and examples around your interests."
+    st.title("🎓 MEMENTO")
+    st.caption(
+        "Adaptive Personalized Learning Journey System — Tailor Python lessons, "
+        "examples, and study schedules around your goals and hobbies."
     )
 
-    with st.form("student_profile_form"):
-        name = st.text_input("Student Name", placeholder="Enter your name")
-        goal = st.selectbox("Learning Goal", ["Python"])
-        hobby = st.selectbox(
-            "Hobby / Interest", ["Gaming", "Music", "Sports", "Default"]
-        )
-        level = st.selectbox("Current Level", ["Beginner", "Intermediate"])
-        daily_minutes = st.number_input(
-            "Daily Study Availability (minutes)",
-            min_value=10,
-            max_value=240,
-            value=30,
-            step=5,
-        )
-        submitted = st.form_submit_button("Save Profile")
+    col_form, col_list = st.columns([1.15, 1], gap="large")
 
-    if submitted:
-        try:
-            student = Student(
-                name=name,
-                goal=goal,
-                hobby=hobby,
-                level=level,
-                daily_minutes=daily_minutes,
+    with col_form:
+        st.subheader("Create Student Profile")
+        with st.form("student_profile_form"):
+            name = st.text_input("Student Name", placeholder="Enter your name")
+            goal = st.selectbox("Learning Goal", ["Python"])
+            hobby = st.selectbox(
+                "Hobby / Interest", ["Gaming", "Music", "Sports", "Default"]
             )
-            student_id = database.save_student_model(student)
-            st.success(f"Profile saved for {student.name} (ID: {student_id})!")
-        except ValueError as err:
-            st.error(str(err))
+            level = st.selectbox("Current Level", ["Beginner", "Intermediate"])
+            daily_minutes = st.number_input(
+                "Daily Study Availability (minutes)",
+                min_value=10,
+                max_value=240,
+                value=30,
+                step=5,
+            )
+            submitted = st.form_submit_button("Save Profile", width="stretch")
 
-    students = database.load_students()
-    if students:
-        st.divider()
-        st.subheader("Saved Student Profiles")
-        for s in students:
-            st.write(
-                f"**{s.name}** (ID: {s.id}) — Goal: {s.goal} | "
-                f"Hobby: {s.hobby} | Level: {s.level} | "
-                f"Daily Study: {s.daily_minutes} min"
-            )
+        if submitted:
+            try:
+                student = Student(
+                    name=name,
+                    goal=goal,
+                    hobby=hobby,
+                    level=level,
+                    daily_minutes=daily_minutes,
+                )
+                student_id = database.save_student_model(student)
+                st.success(f"Profile saved for {student.name} (ID: {student_id})!")
+            except ValueError as err:
+                st.error(str(err))
+
+    with col_list:
+        st.subheader("Registered Students")
+        students = database.load_students()
+        if not students:
+            st.info("No student profiles yet. Create your first profile on the left.")
+        else:
+            for s in students:
+                st.markdown(
+                    f"""
+                    <div class="memento-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong>{html.escape(s.name)}</strong>
+                            {_badge_html(f"ID {s.id}", "info")}
+                        </div>
+                        <div style="margin-top:0.5rem; font-size:0.88rem; color:#475569;">
+                            Goal: <strong>{html.escape(s.goal)}</strong> &nbsp;•&nbsp;
+                            Hobby: <strong>{html.escape(s.hobby)}</strong> &nbsp;•&nbsp;
+                            Level: <strong>{html.escape(s.level)}</strong> &nbsp;•&nbsp;
+                            Daily: <strong>{s.daily_minutes} min</strong>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
 
 def _render_diagnostic_summary(topics, results):
     """Display topic-by-topic diagnostic quiz scores and gap status."""
     st.subheader("Diagnostic Summary")
-    for topic in topics:
+    cols = st.columns(2)
+    for idx, topic in enumerate(topics):
         info = results[topic.topic_id]
-        status = "Knowledge Gap (< 70%)" if info["is_gap"] else "Mastered (>= 70%)"
-        st.write(f"- **{topic.title}:** {info['score']}% — {status}")
+        badge = (
+            _badge_html("Knowledge Gap (< 70%)", "danger")
+            if info["is_gap"]
+            else _badge_html("Mastered (>= 70%)", "success")
+        )
+        with cols[idx % 2]:
+            st.markdown(
+                f"""
+                <div class="memento-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong>{html.escape(topic.title)}</strong>
+                        {badge}
+                    </div>
+                    <div style="margin-top:0.4rem; font-size:0.9rem; color:#475569;">
+                        Score: <strong>{info['score']}%</strong>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 
 def render_diagnostic_quiz_page():
     """Render the Python diagnostic quiz and save topic-level results."""
-    st.title("Python Diagnostic Quiz")
-    st.write(
-        "Answer the questions below so MEMENTO can identify your strengths and "
-        "knowledge gaps (topics scoring below 70%)."
+    st.title("🧭 Python Diagnostic Quiz")
+    st.caption(
+        "Identify your strengths and knowledge gaps (topics scoring below 70%)."
     )
 
     selected_student = _select_student()
@@ -158,7 +315,7 @@ def render_diagnostic_quiz_page():
     with st.form("diagnostic_quiz_form"):
         selected_answers = {}
         for topic in topics:
-            st.subheader(topic.title)
+            st.markdown(f"#### {topic.title}")
             for idx, question in enumerate(topic.quiz_questions):
                 key = f"{topic.topic_id}_{idx}"
                 selected_answers[key] = st.radio(
@@ -167,8 +324,9 @@ def render_diagnostic_quiz_page():
                     index=None,
                     key=key,
                 )
+            st.divider()
 
-        submitted = st.form_submit_button("Submit Diagnostic Quiz")
+        submitted = st.form_submit_button("Submit Diagnostic Quiz", width="stretch")
 
     if submitted:
         missing = count_unanswered(topics, selected_answers)
@@ -231,29 +389,43 @@ def build_plan_dataframe(tasks, topics, hobby):
     return pd.DataFrame(rows)
 
 
+def _render_plan_cards(tasks, topics, hobby):
+    """Render scheduled tasks in clean SaaS cards."""
+    plan_df = build_plan_dataframe(tasks, topics, hobby)
+    completed_count = sum(1 for t in tasks if t.status == "completed")
+    pending_count = sum(1 for t in tasks if t.status == "pending")
+
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        _render_kpi_card("Scheduled Tasks", len(tasks), "Personalized roadmap", "#4F46E5")
+    with c2:
+        _render_kpi_card("Completed", completed_count, "Lessons finished", "#10B981")
+    with c3:
+        _render_kpi_card("Pending", pending_count, "Upcoming sessions", "#F59E0B")
+    with c4:
+        _render_kpi_card("Hobby Theme", hobby, "Personalized examples", "#0EA5E9")
+
+    st.subheader("Study Calendar")
+    st.dataframe(plan_df, width="stretch", hide_index=True)
+
+
 def render_study_plan_page():
     """Render the Personalized Study Plan and daily schedule table."""
-    st.title("Personalized Study Plan")
-    st.write(
-        "View your study calendar tailored to your diagnostic gaps, hobby theme, "
-        "and daily study time limit."
+    st.title("📅 Personalized Study Plan")
+    st.caption(
+        "Your daily study calendar tailored to diagnostic gaps, hobby theme, and daily study limit."
     )
 
     selected_student = _select_student()
     if not selected_student:
         return
-    st.caption(
-        f"Hobby Theme: **{selected_student.hobby}** | "
-        f"Daily Limit: **{selected_student.daily_minutes} min/day**"
-    )
 
     topics = planner.load_topics()
     existing_tasks = database.load_study_tasks(selected_student.id)
 
     if existing_tasks:
         st.info("Showing your existing saved study plan.")
-        plan_df = build_plan_dataframe(existing_tasks, topics, selected_student.hobby)
-        st.dataframe(plan_df, width="stretch", hide_index=True)
+        _render_plan_cards(existing_tasks, topics, selected_student.hobby)
         return
 
     diagnostic_scores = database.get_latest_diagnostic_scores(selected_student.id)
@@ -271,10 +443,7 @@ def render_study_plan_page():
                 st.success(
                     f"Created {len(result['tasks'])} study tasks for {selected_student.name}!"
                 )
-                plan_df = build_plan_dataframe(
-                    result["tasks"], topics, selected_student.hobby
-                )
-                st.dataframe(plan_df, width="stretch", hide_index=True)
+                _render_plan_cards(result["tasks"], topics, selected_student.hobby)
             else:
                 st.success(
                     "Great job! You mastered all diagnostic topics—no gap tasks needed."
@@ -300,10 +469,9 @@ def complete_study_task(task, db_path=database.DB_PATH):
 
 def render_lesson_learning_page():
     """Render the Lesson Learning page for scheduled topics."""
-    st.title("Lesson Learning")
-    st.write(
-        "Select a topic from your study plan to read the lesson, see an example "
-        "tailored to your hobby, and mark it completed."
+    st.title("📘 Lesson Learning")
+    st.caption(
+        "Read your scheduled topic lesson, explore a hobby-themed example, and mark it completed."
     )
 
     selected_student = _select_student()
@@ -335,24 +503,53 @@ def render_lesson_learning_page():
         return
 
     lesson = get_lesson_view_data(topic, selected_student.hobby)
-    st.subheader(lesson["title"])
-    st.caption(
-        f"Estimated Duration: **{lesson['estimated_minutes']} minutes** | "
-        f"Hobby Theme: **{selected_student.hobby}** | "
-        f"Status: **{selected_task.status.capitalize()}**"
-    )
-    st.markdown(f"**Learning Objective:** {lesson['objective']}")
-    st.write(lesson["lesson_text"])
+    status_variant = {
+        "completed": "success",
+        "pending": "info",
+        "missed": "danger",
+    }.get(selected_task.status, "neutral")
 
-    st.markdown(f"**Example ({selected_student.hobby} Theme):**")
-    st.code(lesson["example"], language="python")
+    col_main, col_meta = st.columns([1.6, 1], gap="large")
+    with col_main:
+        st.subheader(lesson["title"])
+        st.markdown(
+            f"""
+            <div class="memento-card">
+                <div style="font-size:0.8rem; font-weight:600; color:#4F46E5; text-transform:uppercase;">
+                    Learning Objective
+                </div>
+                <div style="margin-top:0.35rem; font-size:0.98rem;">
+                    {html.escape(lesson['objective'])}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.write(lesson["lesson_text"])
+        st.markdown(f"**Code Example ({selected_student.hobby} Theme):**")
+        st.code(lesson["example"], language="python")
 
-    if selected_task.status == "completed":
-        st.success("This lesson is marked as completed.")
-    elif st.button("Mark Lesson as Completed"):
-        complete_study_task(selected_task)
-        st.success(f"Marked '{lesson['title']}' as completed!")
-        st.rerun()
+    with col_meta:
+        st.markdown(
+            f"""
+            <div class="memento-card">
+                <div style="margin-bottom:0.6rem;"><strong>Session Details</strong></div>
+                <div style="font-size:0.9rem; color:#475569; line-height:1.8;">
+                    Estimated Time: <strong>{lesson['estimated_minutes']} min</strong><br/>
+                    Scheduled Date: <strong>{html.escape(selected_task.scheduled_date)}</strong><br/>
+                    Hobby Theme: <strong>{html.escape(selected_student.hobby)}</strong><br/>
+                    Status: {_badge_html(selected_task.status.capitalize(), status_variant)}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if selected_task.status == "completed":
+            st.success("This lesson is marked as completed.")
+        elif st.button("Mark Lesson as Completed", width="stretch"):
+            complete_study_task(selected_task)
+            st.success(f"Marked '{lesson['title']}' as completed!")
+            st.rerun()
 
 
 def get_exercise_prompt(topic, hobby):
@@ -368,7 +565,9 @@ def get_exercise_prompt(topic, hobby):
 def check_exercise_submission(topic, student_input):
     """Compare student input against expected_output without executing code."""
     submitted = (student_input or "").replace("\r\n", "\n").strip()
-    expected = str(topic.exercise.get("expected_output", "")).replace("\r\n", "\n").strip()
+    expected = (
+        str(topic.exercise.get("expected_output", "")).replace("\r\n", "\n").strip()
+    )
     if not submitted or not expected:
         return False
     if submitted.lower() == expected.lower():
@@ -402,10 +601,9 @@ def submit_exercise_attempt(
 
 def render_exercise_practice_page():
     """Render the Exercise Practice page for scheduled topics."""
-    st.title("Exercise Practice")
-    st.write(
-        "Select a scheduled topic, read the exercise prompt, and submit the "
-        "expected output or your answer."
+    st.title("💻 Exercise Practice")
+    st.caption(
+        "Practice your scheduled Python topics with hobby-themed challenges and instant feedback."
     )
 
     selected_student = _select_student()
@@ -436,38 +634,64 @@ def render_exercise_practice_page():
         st.error(f"Topic '{selected_task.topic_id}' was not found in content.json.")
         return
 
-    st.subheader(f"{topic.title} — Exercise")
-    st.caption(f"Hobby Theme: **{selected_student.hobby}**")
-    st.write(get_exercise_prompt(topic, selected_student.hobby))
-
-    with st.form("exercise_form"):
-        student_input = st.text_area(
-            "Your Answer / Expected Output",
-            placeholder="Enter the expected output for this exercise...",
-            height=120,
+    col_ex, col_hist = st.columns([1.4, 1], gap="large")
+    with col_ex:
+        st.subheader(f"{topic.title} — Exercise")
+        st.markdown(
+            f"""
+            <div class="memento-card">
+                <div style="margin-bottom:0.4rem;">
+                    {_badge_html(f"{selected_student.hobby} Theme", "info")}
+                </div>
+                <div style="font-size:0.98rem;">
+                    {html.escape(get_exercise_prompt(topic, selected_student.hobby))}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        submitted = st.form_submit_button("Submit Exercise")
 
-    if submitted:
-        try:
-            result = submit_exercise_attempt(selected_student, topic, student_input)
-            if result["passed"]:
-                st.success("Passed! Great job—your attempt has been saved.")
-            else:
-                st.error(
-                    f"Not quite. Expected output: `{result['expected_output']}` "
-                    "(attempt saved)."
-                )
-        except ValueError as err:
-            st.warning(str(err))
+        with st.form("exercise_form"):
+            student_input = st.text_area(
+                "Your Answer / Expected Output",
+                placeholder="Enter the expected output for this exercise...",
+                height=120,
+            )
+            submitted = st.form_submit_button("Submit Exercise", width="stretch")
 
-    attempts = database.get_exercise_attempts(selected_student.id, topic.topic_id)
-    if attempts:
-        st.divider()
+        if submitted:
+            try:
+                result = submit_exercise_attempt(selected_student, topic, student_input)
+                if result["passed"]:
+                    st.success("Passed! Great job—your attempt has been saved.")
+                else:
+                    st.error(
+                        f"Not quite. Expected output: `{result['expected_output']}` "
+                        "(attempt saved)."
+                    )
+            except ValueError as err:
+                st.warning(str(err))
+
+    with col_hist:
         st.subheader("Recent Attempts")
-        for att in attempts[:5]:
-            outcome = "Passed" if att["passed"] == 1 else "Failed"
-            st.write(f"- {att['date_attempted']}: **{outcome}**")
+        attempts = database.get_exercise_attempts(selected_student.id, topic.topic_id)
+        if not attempts:
+            st.info("No attempts recorded for this topic yet.")
+        else:
+            for att in attempts[:5]:
+                outcome = "Passed" if att["passed"] == 1 else "Failed"
+                variant = "success" if att["passed"] == 1 else "danger"
+                st.markdown(
+                    f"""
+                    <div class="memento-card" style="padding:0.75rem 1rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>{html.escape(att['date_attempted'])}</span>
+                            {_badge_html(outcome, variant)}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
 
 def compute_progress_summary(student, topics, today=None, db_path=database.DB_PATH):
@@ -554,8 +778,10 @@ def compute_progress_summary(student, topics, today=None, db_path=database.DB_PA
 
 def render_progress_dashboard_page():
     """Render the Progress Dashboard using SQLite data and Pandas."""
-    st.title("Progress Dashboard")
-    st.write("Track your completed lessons, task progress, exercises, and quiz scores.")
+    st.title("📊 Progress Dashboard")
+    st.caption(
+        "Track completed lessons, pending tasks, exercise accuracy, and diagnostic scores."
+    )
 
     selected_student = _select_student()
     if not selected_student:
@@ -577,34 +803,43 @@ def render_progress_dashboard_page():
         return
 
     col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Completed Lessons", summary["completed_lessons"])
-    col2.metric("Pending Tasks", summary["pending_tasks"])
-    col3.metric(
-        "Exercise Success",
-        (
-            f"{summary['exercise_success_rate']}%"
-            if summary["exercise_success_rate"] is not None
-            else "N/A"
-        ),
-    )
-    col4.metric("Overall Progress", f"{summary['overall_progress_pct']}%")
+    with col1:
+        col1.metric("Completed Lessons", summary["completed_lessons"])
+    with col2:
+        col2.metric("Pending Tasks", summary["pending_tasks"])
+    with col3:
+        col3.metric(
+            "Exercise Success",
+            (
+                f"{summary['exercise_success_rate']}%"
+                if summary["exercise_success_rate"] is not None
+                else "N/A"
+            ),
+        )
+    with col4:
+        col4.metric("Overall Progress", f"{summary['overall_progress_pct']}%")
 
     st.progress(summary["overall_progress_pct"] / 100.0)
 
-    st.subheader("Diagnostic Scores by Topic")
-    if summary["diagnostic_df"].empty:
-        st.info("No diagnostic quiz results recorded yet.")
-    else:
-        st.bar_chart(summary["diagnostic_df"].set_index("Topic")["Score (%)"])
-        st.dataframe(summary["diagnostic_df"], width="stretch", hide_index=True)
+    col_chart, col_table = st.columns([1.2, 1], gap="large")
+    with col_chart:
+        st.subheader("Diagnostic Scores by Topic")
+        if summary["diagnostic_df"].empty:
+            st.info("No diagnostic quiz results recorded yet.")
+        else:
+            st.bar_chart(summary["diagnostic_df"].set_index("Topic")["Score (%)"])
+            st.dataframe(summary["diagnostic_df"], width="stretch", hide_index=True)
 
-    if summary["recommendations"]:
+    with col_table:
         st.subheader("Revision Recommendations")
-        st.dataframe(
-            pd.DataFrame(summary["recommendations"]),
-            width="stretch",
-            hide_index=True,
-        )
+        if summary["recommendations"]:
+            st.dataframe(
+                pd.DataFrame(summary["recommendations"]),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("Complete the diagnostic quiz to view recommendations.")
 
 
 def sync_missed_tasks(tasks, today=None, db_path=database.DB_PATH):
@@ -646,7 +881,9 @@ def get_revision_and_missed_data(
         missed_by_topic[task.topic_id] = missed_by_topic.get(task.topic_id, 0) + 1
 
     topic_titles = {t.topic_id: t.title for t in topics}
-    all_topic_ids = list(dict.fromkeys(list(diag_scores.keys()) + list(missed_by_topic.keys())))
+    all_topic_ids = list(
+        dict.fromkeys(list(diag_scores.keys()) + list(missed_by_topic.keys()))
+    )
 
     recommendations = []
     if all_topic_ids:
@@ -682,10 +919,9 @@ def get_revision_and_missed_data(
 
 def render_revision_and_missed_page():
     """Render the Revision & Missed Tasks page."""
-    st.title("Revision & Missed Tasks")
-    st.write(
-        "Review topics scoring below 70%, see revision recommendations, and "
-        "complete or reschedule overdue tasks."
+    st.title("🔁 Revision & Missed Tasks")
+    st.caption(
+        "Review topics below 70%, follow revision recommendations, and resolve overdue tasks."
     )
 
     selected_student = _select_student()
@@ -696,30 +932,58 @@ def render_revision_and_missed_page():
     topic_map = {t.topic_id: t for t in topics}
     data = get_revision_and_missed_data(selected_student, topics)
 
-    st.subheader("Topics Below 70%")
-    if not data["below_70"]:
-        st.info("No topics are currently below 70%.")
-    else:
-        for item in data["below_70"]:
-            st.write(f"- **{item['Topic']}:** {item['Score (%)']}%")
-
-    st.subheader("Revision Recommendations")
-    if not data["recommendations"]:
-        st.info("No diagnostic scores or missed tasks recorded yet.")
-    else:
-        rec_df = pd.DataFrame(
-            [
-                {
-                    "Topic": r["Topic"],
-                    "Score (%)": r["Score (%)"],
-                    "Missed Tasks": r["Missed Tasks"],
-                    "Recommendation": r["Recommendation"],
-                }
-                for r in data["recommendations"]
-            ]
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        _render_kpi_card(
+            "Topics Below 70%", len(data["below_70"]), "Need priority review", "#EF4444"
         )
-        st.dataframe(rec_df, width="stretch", hide_index=True)
+    with c2:
+        _render_kpi_card(
+            "Missed Tasks", len(data["missed_tasks"]), "Past scheduled date", "#F59E0B"
+        )
+    with c3:
+        _render_kpi_card(
+            "Tracked Topics", len(data["recommendations"]), "In revision view", "#4F46E5"
+        )
 
+    col_gaps, col_recs = st.columns([1, 1.3], gap="large")
+    with col_gaps:
+        st.subheader("Topics Below 70%")
+        if not data["below_70"]:
+            st.info("No topics are currently below 70%.")
+        else:
+            for item in data["below_70"]:
+                st.markdown(
+                    f"""
+                    <div class="memento-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong>{html.escape(item['Topic'])}</strong>
+                            {_badge_html(f"{item['Score (%)']}%", "danger")}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    with col_recs:
+        st.subheader("Revision Recommendations")
+        if not data["recommendations"]:
+            st.info("No diagnostic scores or missed tasks recorded yet.")
+        else:
+            rec_df = pd.DataFrame(
+                [
+                    {
+                        "Topic": r["Topic"],
+                        "Score (%)": r["Score (%)"],
+                        "Missed Tasks": r["Missed Tasks"],
+                        "Recommendation": r["Recommendation"],
+                    }
+                    for r in data["recommendations"]
+                ]
+            )
+            st.dataframe(rec_df, width="stretch", hide_index=True)
+
+    st.divider()
     st.subheader("Missed Tasks")
     missed_tasks = data["missed_tasks"]
     if not missed_tasks:
@@ -735,9 +999,9 @@ def render_revision_and_missed_page():
         ),
     )
 
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2, gap="large")
     with col1:
-        if st.button("Mark Missed Task Completed"):
+        if st.button("Mark Missed Task Completed", width="stretch"):
             complete_study_task(selected_task)
             st.success("Missed task marked as completed!")
             st.rerun()
@@ -747,7 +1011,7 @@ def render_revision_and_missed_page():
         new_date = st.date_input(
             "New Future Date", value=tomorrow, min_value=tomorrow
         )
-        if st.button("Reschedule Task"):
+        if st.button("Reschedule Task", width="stretch"):
             try:
                 reschedule_task_to_future(selected_task, new_date)
                 st.success(f"Task rescheduled to {new_date}!")
@@ -758,8 +1022,17 @@ def render_revision_and_missed_page():
 
 def main():
     """Configure the Streamlit app and route between pages."""
-    st.set_page_config(page_title="MEMENTO", layout="centered")
+    st.set_page_config(
+        page_title="MEMENTO — Adaptive Learning",
+        page_icon="🎓",
+        layout="wide",
+    )
+    inject_saas_theme()
     database.create_tables()
+
+    st.sidebar.markdown("## 🎓 MEMENTO")
+    st.sidebar.caption("Adaptive Python Learning")
+    st.sidebar.divider()
 
     page = st.sidebar.radio(
         "Navigation",
