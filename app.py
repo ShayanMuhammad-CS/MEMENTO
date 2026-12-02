@@ -1,4 +1,4 @@
-"""Streamlit SaaS interface for MEMENTO — Adaptive Personalized Learning Journey."""
+"""Streamlit education-platform UI for MEMENTO — Adaptive Personalized Learning."""
 
 from datetime import date, timedelta
 import html
@@ -9,9 +9,19 @@ import database
 from models import LearningManager, Student
 import planner
 
+NAV_ITEMS = {
+    "Profile Setup": ":material/person: Profile Setup",
+    "Diagnostic Quiz": ":material/quiz: Diagnostic Quiz",
+    "Personalized Study Plan": ":material/calendar_month: Study Plan",
+    "Lesson Learning": ":material/menu_book: Lesson Learning",
+    "Exercise Practice": ":material/code: Exercise Practice",
+    "Progress Dashboard": ":material/monitoring: Progress Dashboard",
+    "Revision & Missed Tasks": ":material/replay: Revision & Missed",
+}
+
 
 def inject_saas_theme():
-    """Apply consistent navy-sidebar SaaS styling and responsive grid layout."""
+    """Apply consistent navy-sidebar education-platform styling."""
     st.markdown(
         """
         <style>
@@ -34,32 +44,22 @@ def inject_saas_theme():
             max-width: 245px !important;
         }
         section[data-testid="stSidebar"] > div:first-child {
-            padding: 0.9rem 0.85rem;
+            padding: 1rem 0.85rem;
         }
         section[data-testid="stSidebar"] * {
             color: #E2E8F0 !important;
         }
         section[data-testid="stSidebar"] h2 {
             color: #FFFFFF !important;
-            font-size: 1.25rem !important;
+            font-size: 1.2rem !important;
             margin: 0 !important;
         }
         section[data-testid="stSidebar"] hr {
-            margin: 0.6rem 0 !important;
+            margin: 0.65rem 0 !important;
             border-color: rgba(148, 163, 184, 0.2) !important;
         }
-        section[data-testid="stSidebar"] .stRadio [data-testid="stWidgetLabel"] {
-            background: transparent !important;
-            border: none !important;
-            padding: 0 0.25rem 0.25rem 0.25rem !important;
-            font-size: 0.72rem !important;
-            font-weight: 600 !important;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: #94A3B8 !important;
-        }
         section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] {
-            gap: 0.3rem;
+            gap: 0.35rem;
             width: 100%;
         }
         section[data-testid="stSidebar"] .stRadio div[role="radiogroup"] label {
@@ -69,7 +69,7 @@ def inject_saas_theme():
             background-color: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 9px;
-            padding: 0.45rem 0.75rem;
+            padding: 0.5rem 0.75rem;
             margin: 0 !important;
             font-size: 0.88rem;
             cursor: pointer;
@@ -88,21 +88,27 @@ def inject_saas_theme():
             color: #FFFFFF !important;
             font-weight: 600;
         }
-        /* Aligned Headings */
+        /* Typography & Page Header */
         h1 {
-            font-size: 1.85rem !important;
+            font-size: 1.8rem !important;
             font-weight: 700 !important;
             margin-top: 0 !important;
-            margin-bottom: 0.2rem !important;
+            margin-bottom: 0.25rem !important;
             color: #0F172A !important;
         }
         h2, h3 {
             font-weight: 600 !important;
-            margin-top: 0.5rem !important;
+            margin-top: 0.4rem !important;
             margin-bottom: 0.65rem !important;
             color: #0F172A !important;
         }
-        /* Equal-height KPI & Content Cards */
+        .memento-subtitle {
+            color: #475569;
+            font-size: 0.95rem;
+            margin-top: 0;
+            margin-bottom: 1.2rem;
+        }
+        /* Cards & KPI Tiles */
         .memento-card {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
@@ -155,7 +161,7 @@ def inject_saas_theme():
         .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
         .badge-info    { background-color: #E0E7FF; color: #3730A3; }
         .badge-neutral { background-color: #F1F5F9; color: #334155; }
-        /* Consistent Input & Button Heights */
+        /* Consistent Buttons */
         .stButton > button, .stFormSubmitButton > button {
             background-color: #4F46E5;
             color: #FFFFFF;
@@ -180,6 +186,15 @@ def inject_saas_theme():
         }
         </style>
         """,
+        unsafe_allow_html=True,
+    )
+
+
+def _render_page_header(icon, title, subtitle):
+    """Render a consistent page header with Material icon, title, and description."""
+    st.title(f":material/{icon}: {title}")
+    st.markdown(
+        f'<p class="memento-subtitle">{html.escape(subtitle)}</p>',
         unsafe_allow_html=True,
     )
 
@@ -266,17 +281,17 @@ def _select_student():
 
 
 def render_profile_page():
-    """Render the welcome page and student profile form."""
-    st.title("🎓 MEMENTO")
-    st.caption(
-        "Adaptive Personalized Learning Journey System — Tailor Python lessons, "
-        "examples, and study schedules around your goals and hobbies."
+    """Render the student onboarding form and registered student directory."""
+    _render_page_header(
+        "person",
+        "Student Profile",
+        "Set up your learning goal, hobby theme, skill level, and daily study time.",
     )
 
     col_form, col_list = st.columns([1.15, 1], gap="large")
 
     with col_form:
-        st.subheader("Create Student Profile")
+        st.subheader("Create New Profile")
         with st.form("student_profile_form"):
             name = st.text_input("Student Name", placeholder="Enter your name")
             goal = st.selectbox("Learning Goal", ["Python"])
@@ -336,7 +351,7 @@ def render_profile_page():
 def _render_diagnostic_summary(topics, results):
     """Display topic-by-topic diagnostic quiz scores and gap status."""
     st.subheader("Diagnostic Summary")
-    cols = st.columns(2)
+    cols = st.columns(2, gap="medium")
     for idx, topic in enumerate(topics):
         info = results[topic.topic_id]
         badge = (
@@ -363,9 +378,10 @@ def _render_diagnostic_summary(topics, results):
 
 def render_diagnostic_quiz_page():
     """Render the Python diagnostic quiz and save topic-level results."""
-    st.title("🧭 Python Diagnostic Quiz")
-    st.caption(
-        "Identify your strengths and knowledge gaps (topics scoring below 70%)."
+    _render_page_header(
+        "quiz",
+        "Diagnostic Quiz",
+        "Assess your baseline Python skills across 8 topics to identify knowledge gaps below 70%.",
     )
 
     selected_student = _select_student()
@@ -463,12 +479,12 @@ def build_plan_dataframe(tasks, topics, hobby):
 
 
 def _render_plan_cards(tasks, topics, hobby):
-    """Render scheduled tasks in clean SaaS cards."""
+    """Render scheduled tasks in clean KPI cards and a calendar table."""
     plan_df = build_plan_dataframe(tasks, topics, hobby)
     completed_count = sum(1 for t in tasks if t.status == "completed")
     pending_count = sum(1 for t in tasks if t.status == "pending")
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3, c4 = st.columns(4, gap="medium")
     with c1:
         _render_kpi_card("Scheduled Tasks", len(tasks), "Personalized roadmap", "#4F46E5")
     with c2:
@@ -484,9 +500,10 @@ def _render_plan_cards(tasks, topics, hobby):
 
 def render_study_plan_page():
     """Render the Personalized Study Plan and daily schedule table."""
-    st.title("📅 Personalized Study Plan")
-    st.caption(
-        "Your daily study calendar tailored to diagnostic gaps, hobby theme, and daily study limit."
+    _render_page_header(
+        "calendar_month",
+        "Personalized Study Plan",
+        "Follow your daily Python schedule built from diagnostic gaps and daily study availability.",
     )
 
     selected_student = _select_student()
@@ -542,9 +559,10 @@ def complete_study_task(task, db_path=database.DB_PATH):
 
 def render_lesson_learning_page():
     """Render the Lesson Learning page for scheduled topics."""
-    st.title("📘 Lesson Learning")
-    st.caption(
-        "Read your scheduled topic lesson, explore a hobby-themed example, and mark it completed."
+    _render_page_header(
+        "menu_book",
+        "Lesson Learning",
+        "Study your scheduled topic with a clear learning objective and hobby-themed Python example.",
     )
 
     selected_student = _select_student()
@@ -588,7 +606,7 @@ def render_lesson_learning_page():
         st.markdown(
             f"""
             <div class="memento-card">
-                <div style="font-size:0.8rem; font-weight:600; color:#4F46E5; text-transform:uppercase;">
+                <div style="font-size:0.78rem; font-weight:600; color:#4F46E5; text-transform:uppercase;">
                     Learning Objective
                 </div>
                 <div style="margin-top:0.35rem; font-size:0.98rem;">
@@ -674,9 +692,10 @@ def submit_exercise_attempt(
 
 def render_exercise_practice_page():
     """Render the Exercise Practice page for scheduled topics."""
-    st.title("💻 Exercise Practice")
-    st.caption(
-        "Practice your scheduled Python topics with hobby-themed challenges and instant feedback."
+    _render_page_header(
+        "code",
+        "Exercise Practice",
+        "Solve hobby-themed Python exercises and track your recent attempt history.",
     )
 
     selected_student = _select_student()
@@ -851,9 +870,10 @@ def compute_progress_summary(student, topics, today=None, db_path=database.DB_PA
 
 def render_progress_dashboard_page():
     """Render the Progress Dashboard using SQLite data and Pandas."""
-    st.title("📊 Progress Dashboard")
-    st.caption(
-        "Track completed lessons, pending tasks, exercise accuracy, and diagnostic scores."
+    _render_page_header(
+        "monitoring",
+        "Progress Dashboard",
+        "Monitor completed lessons, pending tasks, exercise accuracy, and diagnostic scores.",
     )
 
     selected_student = _select_student()
@@ -875,7 +895,7 @@ def render_progress_dashboard_page():
         )
         return
 
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3, col4 = st.columns(4, gap="medium")
     with col1:
         col1.metric("Completed Lessons", summary["completed_lessons"])
     with col2:
@@ -992,9 +1012,10 @@ def get_revision_and_missed_data(
 
 def render_revision_and_missed_page():
     """Render the Revision & Missed Tasks page."""
-    st.title("🔁 Revision & Missed Tasks")
-    st.caption(
-        "Review topics below 70%, follow revision recommendations, and resolve overdue tasks."
+    _render_page_header(
+        "replay",
+        "Revision & Missed Tasks",
+        "Review topics scoring below 70%, check recommendations, and complete or reschedule missed tasks.",
     )
 
     selected_student = _select_student()
@@ -1005,7 +1026,7 @@ def render_revision_and_missed_page():
     topic_map = {t.topic_id: t for t in topics}
     data = get_revision_and_missed_data(selected_student, topics)
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3 = st.columns(3, gap="medium")
     with c1:
         _render_kpi_card(
             "Topics Below 70%", len(data["below_70"]), "Need priority review", "#EF4444"
@@ -1100,27 +1121,21 @@ def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(
         page_title="MEMENTO — Adaptive Learning",
-        page_icon="🎓",
+        page_icon=":material/school:",
         layout="wide",
     )
     inject_saas_theme()
     database.create_tables()
 
-    st.sidebar.markdown("## 🎓 MEMENTO")
+    st.sidebar.markdown("## :material/school: MEMENTO")
     st.sidebar.caption("Adaptive Python Learning")
     st.sidebar.divider()
 
     page = st.sidebar.radio(
         "Navigation",
-        [
-            "Profile Setup",
-            "Diagnostic Quiz",
-            "Personalized Study Plan",
-            "Lesson Learning",
-            "Exercise Practice",
-            "Progress Dashboard",
-            "Revision & Missed Tasks",
-        ],
+        list(NAV_ITEMS.keys()),
+        format_func=lambda key: NAV_ITEMS[key],
+        label_visibility="collapsed",
     )
     if page == "Profile Setup":
         render_profile_page()
