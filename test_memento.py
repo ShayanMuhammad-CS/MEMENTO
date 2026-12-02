@@ -1,1 +1,358 @@
+"""Unit tests for MEMENTO core OOP models, database, and edge cases."""
 
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+import pandas as pd
+
+import app
+import database
+import planner
+from models import LearningManager, Student, StudyTask, Topic
+
+
+class TestStudent(unittest.TestCase):
+    """Tests for the Student class."""
+
+    def test_valid_student(self):
+        student = Student("  Ali  ", hobby="Gaming", daily_minutes=45, student_id=1)
+        self.assertEqual(student.name, "Ali")
+        self.assertEqual(student.daily_minutes, 45)
+        self.assertEqual(student.to_dict()["hobby"], "Gaming")
+
+    def test_invalid_student_inputs(self):
+        with self.assertRaises(ValueError):
+            Student("   ")
+        with self.assertRaises(ValueError):
+            Student("Ali", daily_minutes=0)
+
+
+class TestTopic(unittest.TestCase):
+    """Tests for the Topic class."""
+
+    def test_hobby_example_and_fallback(self):
+        topic = Topic(
+            "vars",
+            "Variables",
+            "Store values",
+            "Lesson text",
+            hobby_examples={"Gaming": "hp = 100", "Default": "x = 10"},
+        )
+        self.assertEqual(topic.get_example("Gaming"), "hp = 100")
+        self.assertEqual(topic.get_example("Cooking"), "x = 10")
+        self.assertEqual(topic.get_example(None), "x = 10")
+
+    def test_invalid_estimated_minutes(self):
+        with self.assertRaises(ValueError):
+            Topic("vars", "Variables", "Store values", "Text", estimated_minutes=0)
+
+
+class TestStudyTask(unittest.TestCase):
+    """Tests for the StudyTask class."""
+
+    def test_task_status_updates(self):
+        task = StudyTask(1, "vars", "2026-12-03", "lesson", 20)
+        self.assertEqual(task.status, "pending")
+
+        task.mark_completed()
+        self.assertEqual(task.status, "completed")
+
+        task.mark_missed()
+        self.assertEqual(task.status, "missed")
+
+    def test_invalid_task_inputs(self):
+        with self.assertRaises(ValueError):
+            StudyTask(1, "vars", "2026-12-03", "lesson", 0)
+        with self.assertRaises(ValueError):
+            StudyTask(1, "vars", "2026-12-03", "lesson", 20, status="invalid")
+
+
+class TestLearningManager(unittest.TestCase):
+    """Tests for LearningManager diagnostic, calendar, and revision logic."""
+
+    def setUp(self):
+        self.student = Student("Sara", hobby="Music", daily_minutes=30, student_id=1)
+        self.topics = [
+            Topic("vars", "Variables", "Store data", "Intro", estimated_minutes=20),
+            Topic("loops", "Loops", "Repeat code", "Intro", estimated_minutes=20),
+            Topic("funcs", "Functions", "Reuse code", "Intro", estimated_minutes=40),
+        ]
+        self.manager = LearningManager(self.student, self.topics)
+
+    def test_empty_diagnostic_answers(self):
+        self.assertEqual(self.manager.evaluate_diagnostic({}), {})
+        self.assertEqual(self.manager.evaluate_diagnostic(None), {})
+
+        result = self.manager.evaluate_diagnostic({"vars": [], "loops": [True, True]})
+        self.assertEqual(result["vars"], {"score": 0.0, "is_gap": True})
+        self.assertEqual(result["loops"], {"score": 100.0, "is_gap": False})
+
+    def test_daily_calendar_limits(self):
+        tasks = self.manager.generate_calendar("2026-12-03")
+        self.assertEqual(len(tasks), 3)
+        # Day 1: vars (20 min). loops (20 min) would exceed 30 min -> Day 2.
+        # Day 2: loops (20 min). funcs (40 min) would exceed 30 min -> Day 3.
+        self.assertEqual(tasks[0].scheduled_date, "2026-12-03")
+        self.assertEqual(tasks[1].scheduled_date, "2026-12-04")
+        self.assertEqual(tasks[2].scheduled_date, "2026-12-05")
+
+    def test_empty_gap_list_schedules_nothing(self):
+        tasks = self.manager.generate_calendar("2026-12-03", gap_topic_ids=[])
+        self.assertEqual(tasks, [])
+
+    def test_missing_revision_data(self):
+        self.assertEqual(self.manager.get_revision_recommendations(None), [])
+        self.assertEqual(self.manager.get_revision_recommendations(pd.DataFrame()), [])
+
+        bad_df = pd.DataFrame([{"other_col": 123}])
+        self.assertEqual(self.manager.get_revision_recommendations(bad_df), [])
+
+        nan_df = pd.DataFrame(
+            [{"topic_id": "vars", "score": None, "missed_tasks": None}]
+        )
+        recs = self.manager.get_revision_recommendations(nan_df)
+        self.assertEqual(recs[0]["latest_score"], 0.0)
+        self.assertEqual(recs[0]["missed_tasks"], 0)
+        self.assertEqual(recs[0]["status"], "High Priority Revision")
+
+    def test_revision_rules(self):
+        df = pd.DataFrame(
+            [
+                {"topic_id": "vars", "score": 85, "missed_tasks": 0},
+                {"topic_id": "loops", "score": 75, "missed_tasks": 2},
+                {"topic_id": "funcs", "score": 55, "missed_tasks": 0},
+            ]
+        )
+        recs = self.manager.get_revision_recommendations(df)
+        statuses = {item["topic_id"]: item["status"] for item in recs}
+        self.assertEqual(statuses["vars"], "On Track")
+        self.assertEqual(statuses["loops"], "Recommended Review")
+        self.assertEqual(statuses["funcs"], "High Priority Revision")
+
+
+class TestDatabase(unittest.TestCase):
+    """Tests for SQLite table creation, model integration, and constraints."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_memento.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_tables_created(self):
+        conn = database.get_connection(self.db_path)
+        try:
+            rows = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+            ).fetchall()
+            table_names = {row["name"] for row in rows}
+        finally:
+            conn.close()
+
+        self.assertTrue(
+            {"students", "study_tasks", "quiz_results", "exercise_attempts"}.issubset(
+                table_names
+            )
+        )
+
+    def test_save_and_retrieve_student_and_task_models(self):
+        student = Student("Amina", hobby="Music", level="Beginner", daily_minutes=45)
+        student_id = database.save_student_model(student, db_path=self.db_path)
+        self.assertEqual(student.id, student_id)
+
+        loaded_students = database.load_students(db_path=self.db_path)
+        self.assertEqual(len(loaded_students), 1)
+        self.assertEqual(loaded_students[0].name, "Amina")
+        self.assertEqual(loaded_students[0].daily_minutes, 45)
+
+        task = StudyTask(student_id, "vars", "2026-12-03", "lesson", 20)
+        task.mark_completed()
+        task_id = database.save_study_task_model(task, db_path=self.db_path)
+        self.assertEqual(task.id, task_id)
+
+        loaded_tasks = database.load_study_tasks(student_id, db_path=self.db_path)
+        self.assertEqual(len(loaded_tasks), 1)
+        self.assertEqual(loaded_tasks[0].topic_id, "vars")
+        self.assertEqual(loaded_tasks[0].status, "completed")
+
+    def test_foreign_key_and_check_constraints(self):
+        # Foreign key constraint: student_id 999 does not exist
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.save_study_task(
+                999, "vars", "2026-12-03", "lesson", 20, db_path=self.db_path
+            )
+
+        # CHECK constraint: daily_minutes must be > 0
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.save_student(
+                "Ali", "Python", "Gaming", "Beginner", 0, db_path=self.db_path
+            )
+
+        student_id = database.save_student(
+            "Ali", "Python", "Gaming", "Beginner", 30, db_path=self.db_path
+        )
+
+        # CHECK constraint: invalid study task status
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.save_study_task(
+                student_id,
+                "vars",
+                "2026-12-03",
+                "lesson",
+                20,
+                status="unknown",
+                db_path=self.db_path,
+            )
+
+        # CHECK constraint: quiz score must be between 0 and 100
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.save_quiz_result(
+                student_id, "vars", "diagnostic", 120.0, "2026-12-03", db_path=self.db_path
+            )
+
+
+class TestPlanner(unittest.TestCase):
+    """Tests for loading content, prioritizing gaps, and saving study plans."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_planner.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_load_topics_from_content_json(self):
+        topics = planner.load_topics()
+        self.assertEqual(len(topics), 8)
+        self.assertTrue(all(isinstance(t, Topic) for t in topics))
+        self.assertEqual(topics[0].topic_id, "variables")
+
+    def test_plan_prioritizes_gaps_and_respects_daily_limit(self):
+        student = Student("Zain", hobby="Gaming", level="Beginner", daily_minutes=30)
+        diagnostic_answers = {
+            "variables": [True, True],
+            "data_types": [True, True],
+            "operators": [True, True],
+            "conditions": [True, True],
+            "loops": [True, False],
+            "functions": [False, False],
+            "lists": [True, True],
+            "dictionaries": [True, True],
+        }
+
+        plan = planner.create_and_save_study_plan(
+            student,
+            start_date="2026-12-03",
+            diagnostic_answers=diagnostic_answers,
+            db_path=self.db_path,
+        )
+
+        self.assertEqual(plan["gap_topic_ids"], ["loops", "functions"])
+        self.assertNotIn("variables", [t.topic_id for t in plan["tasks"]])
+
+        saved_tasks = database.load_study_tasks(student.id, db_path=self.db_path)
+        self.assertEqual(len(saved_tasks), 2)
+        self.assertEqual(saved_tasks[0].topic_id, "loops")
+        self.assertEqual(saved_tasks[0].scheduled_date, "2026-12-03")
+        self.assertEqual(saved_tasks[1].topic_id, "functions")
+        self.assertEqual(saved_tasks[1].scheduled_date, "2026-12-04")
+
+    def test_plan_without_diagnostic_schedules_all_topics(self):
+        student = Student("Hina", hobby="Sports", level="Beginner", daily_minutes=40)
+        plan = planner.create_and_save_study_plan(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        saved_tasks = database.load_study_tasks(student.id, db_path=self.db_path)
+        self.assertEqual(len(saved_tasks), 8)
+        self.assertEqual(len(plan["tasks"]), 8)
+
+    def test_end_to_end_task_persistence(self):
+        topics = planner.load_topics()
+        topic_durations = {t.topic_id: t.estimated_minutes for t in topics}
+
+        student = Student("Omar", hobby="Music", level="Beginner", daily_minutes=40)
+        plan = planner.create_and_save_study_plan(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        generated_tasks = plan["tasks"]
+        saved_tasks = database.load_study_tasks(student.id, db_path=self.db_path)
+
+        self.assertEqual(len(saved_tasks), len(generated_tasks))
+        self.assertEqual(
+            [t.student_id for t in saved_tasks], [student.id] * len(generated_tasks)
+        )
+        self.assertEqual(
+            [t.topic_id for t in saved_tasks], [t.topic_id for t in generated_tasks]
+        )
+        self.assertEqual(
+            [t.scheduled_date for t in saved_tasks],
+            [t.scheduled_date for t in generated_tasks],
+        )
+        self.assertEqual(
+            [t.duration_minutes for t in saved_tasks],
+            [topic_durations[t.topic_id] for t in saved_tasks],
+        )
+
+
+class TestDiagnosticQuiz(unittest.TestCase):
+    """Tests for diagnostic quiz scoring, submission, and DB persistence."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_quiz.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_quiz_scoring_and_database_persistence(self):
+        student = Student("Bilal", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        selected_answers = {}
+        for topic in topics:
+            for idx, q in enumerate(topic.quiz_questions):
+                key = f"{topic.topic_id}_{idx}"
+                if topic.topic_id == "variables":
+                    selected_answers[key] = q["answer"]
+                elif topic.topic_id == "data_types":
+                    selected_answers[key] = q["answer"] if idx == 0 else "wrong"
+                else:
+                    selected_answers[key] = "wrong"
+
+        results = app.evaluate_and_save_diagnostic(
+            student,
+            topics,
+            selected_answers,
+            date_taken="2026-12-03",
+            db_path=self.db_path,
+        )
+
+        self.assertEqual(results["variables"], {"score": 100.0, "is_gap": False})
+        self.assertEqual(results["data_types"], {"score": 50.0, "is_gap": True})
+        self.assertEqual(results["loops"], {"score": 0.0, "is_gap": True})
+
+        conn = database.get_connection(self.db_path)
+        try:
+            rows = conn.execute(
+                "SELECT * FROM quiz_results WHERE student_id = ?;", (student.id,)
+            ).fetchall()
+        finally:
+            conn.close()
+
+        self.assertEqual(len(rows), len(topics))
+        saved_scores = {row["topic_id"]: row["score"] for row in rows}
+        self.assertEqual(saved_scores["variables"], 100.0)
+        self.assertEqual(saved_scores["data_types"], 50.0)
+        self.assertEqual(saved_scores["loops"], 0.0)
+        self.assertTrue(all(row["quiz_type"] == "diagnostic" for row in rows))
+
+
+if __name__ == "__main__":
+    unittest.main()
