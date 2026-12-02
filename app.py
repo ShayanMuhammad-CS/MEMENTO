@@ -1,6 +1,7 @@
 """Streamlit interface for MEMENTO student onboarding and diagnostic quiz."""
 
 from datetime import date
+import pandas as pd
 import streamlit as st
 
 import database
@@ -180,16 +181,122 @@ def render_diagnostic_quiz_page():
         _render_diagnostic_summary(topics, results)
 
 
+def generate_plan_if_missing(student, start_date=None, db_path=database.DB_PATH):
+    """Generate and save a personalized study plan only if one does not exist."""
+    existing_tasks = database.load_study_tasks(student.id, db_path=db_path)
+    if existing_tasks:
+        return {"created": False, "tasks": existing_tasks, "reason": "exists"}
+
+    scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+    if not scores:
+        return {"created": False, "tasks": [], "reason": "no_diagnostic"}
+
+    diagnostic_answers = {tid: [score / 100.0] for tid, score in scores.items()}
+    plan = planner.create_and_save_study_plan(
+        student,
+        start_date=start_date or date.today().isoformat(),
+        diagnostic_answers=diagnostic_answers,
+        db_path=db_path,
+    )
+    return {
+        "created": True,
+        "tasks": plan["tasks"],
+        "gap_topic_ids": plan["gap_topic_ids"],
+        "mastered_topic_ids": plan["mastered_topic_ids"],
+        "reason": "created",
+    }
+
+
+def build_plan_dataframe(tasks, topics, hobby):
+    """Build a Pandas DataFrame of scheduled study tasks for display."""
+    topic_map = {t.topic_id: t for t in topics}
+    rows = []
+    for task in tasks:
+        topic = topic_map.get(task.topic_id)
+        rows.append(
+            {
+                "Date": task.scheduled_date,
+                "Topic": topic.title if topic else task.topic_id,
+                "Hobby Theme": hobby,
+                "Duration (min)": task.duration_minutes,
+                "Status": task.status.capitalize(),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def render_study_plan_page():
+    """Render the Personalized Study Plan and daily schedule table."""
+    st.title("Personalized Study Plan")
+    st.write(
+        "View your study calendar tailored to your diagnostic gaps, hobby theme, "
+        "and daily study time limit."
+    )
+
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return
+
+    selected_student = st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+    st.caption(
+        f"Hobby Theme: **{selected_student.hobby}** | "
+        f"Daily Limit: **{selected_student.daily_minutes} min/day**"
+    )
+
+    topics = planner.load_topics()
+    existing_tasks = database.load_study_tasks(selected_student.id)
+
+    if existing_tasks:
+        st.info("Showing your existing saved study plan.")
+        plan_df = build_plan_dataframe(existing_tasks, topics, selected_student.hobby)
+        st.dataframe(plan_df, width="stretch", hide_index=True)
+        return
+
+    diagnostic_scores = database.get_latest_diagnostic_scores(selected_student.id)
+    if not diagnostic_scores:
+        st.info(
+            "Please complete the Diagnostic Quiz first to generate your personalized study plan."
+        )
+        return
+
+    start_date = st.date_input("Start Date", value=date.today())
+    if st.button("Generate Personalized Study Plan"):
+        result = generate_plan_if_missing(selected_student, start_date=start_date)
+        if result["created"]:
+            if result["tasks"]:
+                st.success(
+                    f"Created {len(result['tasks'])} study tasks for {selected_student.name}!"
+                )
+                plan_df = build_plan_dataframe(
+                    result["tasks"], topics, selected_student.hobby
+                )
+                st.dataframe(plan_df, width="stretch", hide_index=True)
+            else:
+                st.success(
+                    "Great job! You mastered all diagnostic topics—no gap tasks needed."
+                )
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(page_title="MEMENTO", layout="centered")
     database.create_tables()
 
-    page = st.sidebar.radio("Navigation", ["Profile Setup", "Diagnostic Quiz"])
+    page = st.sidebar.radio(
+        "Navigation",
+        ["Profile Setup", "Diagnostic Quiz", "Personalized Study Plan"],
+    )
     if page == "Profile Setup":
         render_profile_page()
-    else:
+    elif page == "Diagnostic Quiz":
         render_diagnostic_quiz_page()
+    else:
+        render_study_plan_page()
 
 
 if __name__ == "__main__":

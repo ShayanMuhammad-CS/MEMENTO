@@ -234,3 +234,23 @@ def load_study_tasks(student_id, db_path=DB_PATH):
         )
         for row in get_study_tasks(student_id, db_path=db_path)
     ]
+
+
+def get_latest_diagnostic_scores(student_id, db_path=DB_PATH):
+    """Return a dict of {topic_id: latest_score} from diagnostic quiz results."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT topic_id, score
+            FROM quiz_results
+            WHERE student_id = ? AND quiz_type = 'diagnostic'
+            ORDER BY id ASC;
+            """,
+            (student_id,),
+        )
+        rows = cursor.fetchall()
+        return {row["topic_id"]: float(row["score"]) for row in rows}
+    finally:
+        conn.close()

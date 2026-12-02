@@ -377,5 +377,76 @@ class TestDiagnosticQuiz(unittest.TestCase):
         self.assertEqual(count, 0)
 
 
+class TestStudyPlanPage(unittest.TestCase):
+    """Tests for personalized study plan generation and duplicate prevention."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_plan_page.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_no_plan_before_diagnostic(self):
+        student = Student("Tariq", hobby="Sports", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+
+        res = app.generate_plan_if_missing(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        self.assertFalse(res["created"])
+        self.assertEqual(res["reason"], "no_diagnostic")
+        self.assertEqual(res["tasks"], [])
+
+    def test_generate_plan_and_prevent_duplicate(self):
+        student = Student("Sana", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        selected_answers = {}
+        for topic in topics:
+            for idx, q in enumerate(topic.quiz_questions):
+                key = f"{topic.topic_id}_{idx}"
+                selected_answers[key] = (
+                    q["answer"] if topic.topic_id not in {"loops", "lists"} else "wrong"
+                )
+
+        app.evaluate_and_save_diagnostic(
+            student,
+            topics,
+            selected_answers,
+            date_taken="2026-12-03",
+            db_path=self.db_path,
+        )
+
+        first = app.generate_plan_if_missing(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        self.assertTrue(first["created"])
+        self.assertEqual(first["reason"], "created")
+        self.assertEqual([t.topic_id for t in first["tasks"]], ["loops", "lists"])
+        self.assertEqual(first["tasks"][0].scheduled_date, "2026-12-03")
+        self.assertEqual(first["tasks"][1].scheduled_date, "2026-12-04")
+
+        # Calling again must not create duplicate tasks
+        second = app.generate_plan_if_missing(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        self.assertFalse(second["created"])
+        self.assertEqual(second["reason"], "exists")
+        self.assertEqual(
+            len(database.load_study_tasks(student.id, db_path=self.db_path)), 2
+        )
+
+        df = app.build_plan_dataframe(second["tasks"], topics, student.hobby)
+        self.assertEqual(
+            list(df.columns),
+            ["Date", "Topic", "Hobby Theme", "Duration (min)", "Status"],
+        )
+        self.assertEqual(len(df), 2)
+        self.assertEqual(df["Hobby Theme"].iloc[0], "Gaming")
+
+
 if __name__ == "__main__":
     unittest.main()
