@@ -318,6 +318,106 @@ def _go_to_page(page_name):
     st.session_state["nav_page"] = page_name
 
 
+@st.dialog("Welcome to MEMENTO — Guided Setup")
+def show_onboarding_modal():
+    """Interactive 3-step popup modal guiding new users through setup."""
+    step = st.session_state.get("onboarding_step", 1)
+    data = st.session_state.setdefault(
+        "onboarding_data",
+        {
+            "name": "",
+            "goal": "Python",
+            "level": "Beginner",
+            "hobby": "Gaming",
+            "daily_minutes": 30,
+        },
+    )
+
+    st.progress(step / 3.0)
+    st.caption(f"Step {step} of 3")
+
+    if step == 1:
+        st.write("Let's set up your personalized learning journey.")
+        name = st.text_input(
+            "Please enter your name",
+            value=data["name"],
+            placeholder="e.g., Shayan",
+        )
+        col_next, col_skip = st.columns(2, gap="medium")
+        with col_next:
+            if st.button("Next →", width="stretch"):
+                if not name.strip():
+                    st.warning("Please enter your name to continue.")
+                else:
+                    data["name"] = name.strip()
+                    st.session_state["onboarding_step"] = 2
+                    st.rerun()
+        with col_skip:
+            if st.button("Skip for now", width="stretch"):
+                st.session_state["onboarding_dismissed"] = True
+                st.rerun()
+
+    elif step == 2:
+        skills = planner.get_available_skills()
+        default_idx = skills.index(data["goal"]) if data["goal"] in skills else 0
+        goal = st.selectbox(
+            f"Hi {data['name']}! What do you want to learn first?",
+            skills,
+            index=default_idx,
+        )
+        level = st.selectbox(
+            "What is your current level?",
+            ["Beginner", "Intermediate"],
+            index=0 if data["level"] == "Beginner" else 1,
+        )
+        col_back, col_next = st.columns(2, gap="medium")
+        with col_back:
+            if st.button("← Back", width="stretch"):
+                st.session_state["onboarding_step"] = 1
+                st.rerun()
+        with col_next:
+            if st.button("Next →", width="stretch"):
+                data["goal"] = goal
+                data["level"] = level
+                st.session_state["onboarding_step"] = 3
+                st.rerun()
+
+    else:
+        hobbies = ["Gaming", "Music", "Sports", "Default"]
+        hobby_idx = hobbies.index(data["hobby"]) if data["hobby"] in hobbies else 0
+        hobby = st.selectbox(
+            "Choose a hobby for personalized examples",
+            hobbies,
+            index=hobby_idx,
+        )
+        daily_minutes = st.number_input(
+            "How many minutes per day can you study?",
+            min_value=10,
+            max_value=240,
+            value=int(data["daily_minutes"]),
+            step=5,
+        )
+        col_back, col_save = st.columns(2, gap="medium")
+        with col_back:
+            if st.button("← Back", width="stretch"):
+                st.session_state["onboarding_step"] = 2
+                st.rerun()
+        with col_save:
+            if st.button("Save & Start Quiz →", width="stretch"):
+                student = Student(
+                    name=data["name"],
+                    goal=data["goal"],
+                    hobby=hobby,
+                    level=data["level"],
+                    daily_minutes=daily_minutes,
+                )
+                database.save_student_model(student)
+                st.session_state["onboarding_dismissed"] = True
+                st.session_state["onboarding_step"] = 1
+                st.session_state["nav_page"] = "Diagnostic Quiz"
+                st.rerun()
+
+
 def render_learning_guide_page():
     """Render the first-time step-by-step Learning Guide for new students."""
     _render_page_header(
@@ -1501,6 +1601,14 @@ def main():
         label_visibility="collapsed",
         key="nav_page",
     )
+    st.sidebar.divider()
+    if st.sidebar.button("Guided Setup Wizard", width="stretch"):
+        st.session_state["onboarding_step"] = 1
+        st.session_state["onboarding_dismissed"] = False
+        st.rerun()
+
+    if not st.session_state.get("onboarding_dismissed", False):
+        show_onboarding_modal()
     if page == "Getting Started":
         render_learning_guide_page()
     elif page == "Profile Setup":
