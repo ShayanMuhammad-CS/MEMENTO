@@ -813,12 +813,82 @@ def submit_exercise_attempt(
     }
 
 
+def submit_topic_quiz_with_marks(
+    student,
+    topic,
+    selected_answers,
+    date_taken=None,
+    journey_id=None,
+    db_path=database.DB_PATH,
+):
+    """Grade a topic's multiple-choice quiz with marks and persist results."""
+    questions = topic.quiz_questions
+    if not questions:
+        raise ValueError("No quiz questions available for this topic.")
+
+    missing = sum(
+        1 for idx in range(len(questions)) if selected_answers.get(idx) is None
+    )
+    if missing > 0:
+        raise ValueError(
+            f"Please answer all quiz questions before submitting ({missing} unanswered)."
+        )
+
+    marks_obtained = 0
+    details = []
+    for idx, q in enumerate(questions):
+        chosen = selected_answers.get(idx)
+        is_correct = chosen == q["answer"]
+        if is_correct:
+            marks_obtained += 1
+        details.append(
+            {
+                "question": q["question"],
+                "chosen": chosen,
+                "correct_answer": q["answer"],
+                "is_correct": is_correct,
+            }
+        )
+
+    total_marks = len(questions)
+    score_pct = round((marks_obtained / total_marks) * 100.0, 1)
+    passed = score_pct >= 70.0
+    date_str = str(date_taken or date.today().isoformat())
+
+    database.save_quiz_result(
+        student_id=student.id,
+        topic_id=topic.topic_id,
+        quiz_type="topic_quiz",
+        score=score_pct,
+        date_taken=date_str,
+        journey_id=journey_id,
+        db_path=db_path,
+    )
+    attempt_id = database.save_exercise_attempt(
+        student_id=student.id,
+        topic_id=topic.topic_id,
+        passed=passed,
+        date_attempted=date_str,
+        journey_id=journey_id,
+        db_path=db_path,
+    )
+
+    return {
+        "attempt_id": attempt_id,
+        "marks_obtained": marks_obtained,
+        "total_marks": total_marks,
+        "score_pct": score_pct,
+        "passed": passed,
+        "details": details,
+    }
+
+
 def render_exercise_practice_page():
-    """Render the Exercise Practice page for scheduled topics."""
+    """Render the Exercise Practice page as a graded topic quiz with marks."""
     _render_page_header(
         "code",
         "Exercise Practice",
-        "Solve hobby-themed exercises for your active journey and track your recent attempts.",
+        "Complete the topic quiz with marks to test your understanding and track your score.",
     )
 
     selected_student, journey = _select_student_and_journey()
@@ -851,46 +921,60 @@ def render_exercise_practice_page():
         st.error(f"Topic '{selected_task.topic_id}' was not found in content.json.")
         return
 
-    col_ex, col_hist = st.columns([1.4, 1], gap="large")
+    total_marks = len(topic.quiz_questions)
+    col_ex, col_hist = st.columns([1.45, 1], gap="large")
     with col_ex:
-        st.subheader(f"{topic.title} — Exercise")
+        st.subheader(f"{topic.title} — Practice Quiz ({total_marks} Marks)")
         st.markdown(
             f"""
             <div class="memento-card">
-                <div style="margin-bottom:0.4rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
                     {_badge_html(f"{skill} • {selected_student.hobby} Theme", "info")}
+                    {_badge_html(f"Total: {total_marks} Marks (Pass >= 70%)", "neutral")}
                 </div>
-                <div style="font-size:0.98rem;">
-                    {html.escape(get_exercise_prompt(topic, selected_student.hobby))}
+                <div style="font-size:0.92rem; color:#475569;">
+                    <strong>Practice Scenario:</strong> {html.escape(get_exercise_prompt(topic, selected_student.hobby))}
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        with st.form(f"exercise_form_{journey_id}"):
-            student_input = st.text_area(
-                "Your Answer / Expected Output",
-                placeholder="Enter the expected output for this exercise...",
-                height=120,
-            )
-            submitted = st.form_submit_button("Submit Exercise", width="stretch")
+        with st.form(f"exercise_quiz_form_{journey_id}_{topic.topic_id}"):
+            selected_answers = {}
+            for idx, q in enumerate(topic.quiz_questions):
+                selected_answers[idx] = st.radio(
+                    f"Q{idx + 1} (1 Mark): {q['question']}",
+                    q["options"],
+                    index=None,
+                    key=f"ex_quiz_{journey_id}_{topic.topic_id}_{idx}",
+                )
+            submitted = st.form_submit_button("Submit Quiz", width="stretch")
 
         if submitted:
             try:
-                result = submit_exercise_attempt(
+                result = submit_topic_quiz_with_marks(
                     selected_student,
                     topic,
-                    student_input,
+                    selected_answers,
                     journey_id=journey_id,
                 )
+                marks_text = (
+                    f"Marks: {result['marks_obtained']} / {result['total_marks']} "
+                    f"({result['score_pct']}%)"
+                )
                 if result["passed"]:
-                    st.success("Passed! Great job—your attempt has been saved.")
+                    st.success(f"Passed! {marks_text}")
                 else:
-                    st.error(
-                        f"Not quite. Expected output: `{result['expected_output']}` "
-                        "(attempt saved)."
-                    )
+                    st.error(f"Needs Review. {marks_text}")
+
+                for idx, item in enumerate(result["details"], start=1):
+                    if item["is_correct"]:
+                        st.write(f"- **Q{idx}:** Correct (1/1 mark)")
+                    else:
+                        st.write(
+                            f"- **Q{idx}:** Incorrect (0/1 mark) — Correct answer: `{item['correct_answer']}`"
+                        )
             except ValueError as err:
                 st.warning(str(err))
 

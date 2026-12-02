@@ -556,6 +556,50 @@ class TestExercisePractice(unittest.TestCase):
         self.assertEqual(len(attempts), 2)
         self.assertEqual([a["passed"] for a in attempts], [0, 1])
 
+    def test_topic_quiz_with_marks_scoring_and_persistence(self):
+        student = Student("Noor", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        journey_id = database.get_journeys(student.id, db_path=self.db_path)[0]["id"]
+        vars_topic = planner.load_topics(skill="Python")[0]
+
+        with self.assertRaises(ValueError):
+            app.submit_topic_quiz_with_marks(
+                student, vars_topic, {0: None}, journey_id=journey_id, db_path=self.db_path
+            )
+
+        full_marks = app.submit_topic_quiz_with_marks(
+            student,
+            vars_topic,
+            {
+                0: vars_topic.quiz_questions[0]["answer"],
+                1: vars_topic.quiz_questions[1]["answer"],
+            },
+            date_taken="2026-12-03",
+            journey_id=journey_id,
+            db_path=self.db_path,
+        )
+        self.assertEqual(full_marks["marks_obtained"], 2)
+        self.assertEqual(full_marks["total_marks"], 2)
+        self.assertEqual(full_marks["score_pct"], 100.0)
+        self.assertTrue(full_marks["passed"])
+
+        half_marks = app.submit_topic_quiz_with_marks(
+            student,
+            vars_topic,
+            {0: vars_topic.quiz_questions[0]["answer"], 1: "wrong"},
+            date_taken="2026-12-03",
+            journey_id=journey_id,
+            db_path=self.db_path,
+        )
+        self.assertEqual(half_marks["marks_obtained"], 1)
+        self.assertEqual(half_marks["score_pct"], 50.0)
+        self.assertFalse(half_marks["passed"])
+
+        attempts = database.get_exercise_attempts(
+            student.id, vars_topic.topic_id, journey_id=journey_id, db_path=self.db_path
+        )
+        self.assertEqual([a["passed"] for a in attempts], [0, 1])
+
 
 class TestProgressDashboard(unittest.TestCase):
     """Tests for Progress Dashboard calculations and empty-state handling."""
