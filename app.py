@@ -282,6 +282,87 @@ def render_study_plan_page():
                 )
 
 
+def get_lesson_view_data(topic, hobby):
+    """Prepare lesson details and a hobby-themed example for display."""
+    return {
+        "title": topic.title,
+        "objective": topic.objective,
+        "estimated_minutes": topic.estimated_minutes,
+        "lesson_text": topic.lesson_text,
+        "example": topic.get_example(hobby),
+    }
+
+
+def complete_study_task(task, db_path=database.DB_PATH):
+    """Mark a StudyTask completed and persist the status in SQLite."""
+    task.mark_completed()
+    return database.update_study_task_status(task.id, task.status, db_path=db_path)
+
+
+def render_lesson_learning_page():
+    """Render the Lesson Learning page for scheduled topics."""
+    st.title("Lesson Learning")
+    st.write(
+        "Select a topic from your study plan to read the lesson, see an example "
+        "tailored to your hobby, and mark it completed."
+    )
+
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return
+
+    selected_student = st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+
+    tasks = database.load_study_tasks(selected_student.id)
+    if not tasks:
+        st.info(
+            "No scheduled study tasks found. Generate a Personalized Study Plan first."
+        )
+        return
+
+    topics = planner.load_topics()
+    topic_map = {t.topic_id: t for t in topics}
+
+    selected_task = st.selectbox(
+        "Select Scheduled Topic",
+        tasks,
+        format_func=lambda t: (
+            f"{topic_map[t.topic_id].title if t.topic_id in topic_map else t.topic_id} "
+            f"({t.scheduled_date} — {t.status.capitalize()})"
+        ),
+    )
+
+    topic = topic_map.get(selected_task.topic_id)
+    if not topic:
+        st.error(f"Topic '{selected_task.topic_id}' was not found in content.json.")
+        return
+
+    lesson = get_lesson_view_data(topic, selected_student.hobby)
+    st.subheader(lesson["title"])
+    st.caption(
+        f"Estimated Duration: **{lesson['estimated_minutes']} minutes** | "
+        f"Hobby Theme: **{selected_student.hobby}** | "
+        f"Status: **{selected_task.status.capitalize()}**"
+    )
+    st.markdown(f"**Learning Objective:** {lesson['objective']}")
+    st.write(lesson["lesson_text"])
+
+    st.markdown(f"**Example ({selected_student.hobby} Theme):**")
+    st.code(lesson["example"], language="python")
+
+    if selected_task.status == "completed":
+        st.success("This lesson is marked as completed.")
+    elif st.button("Mark Lesson as Completed"):
+        complete_study_task(selected_task)
+        st.success(f"Marked '{lesson['title']}' as completed!")
+        st.rerun()
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(page_title="MEMENTO", layout="centered")
@@ -289,14 +370,21 @@ def main():
 
     page = st.sidebar.radio(
         "Navigation",
-        ["Profile Setup", "Diagnostic Quiz", "Personalized Study Plan"],
+        [
+            "Profile Setup",
+            "Diagnostic Quiz",
+            "Personalized Study Plan",
+            "Lesson Learning",
+        ],
     )
     if page == "Profile Setup":
         render_profile_page()
     elif page == "Diagnostic Quiz":
         render_diagnostic_quiz_page()
-    else:
+    elif page == "Personalized Study Plan":
         render_study_plan_page()
+    else:
+        render_lesson_learning_page()
 
 
 if __name__ == "__main__":

@@ -448,5 +448,49 @@ class TestStudyPlanPage(unittest.TestCase):
         self.assertEqual(df["Hobby Theme"].iloc[0], "Gaming")
 
 
+class TestLessonLearning(unittest.TestCase):
+    """Tests for lesson display, hobby fallback, and task completion persistence."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_lesson.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_lesson_display_with_hobby_and_fallback(self):
+        topics = planner.load_topics()
+        loops_topic = next(t for t in topics if t.topic_id == "loops")
+
+        gaming_view = app.get_lesson_view_data(loops_topic, "Gaming")
+        self.assertEqual(gaming_view["title"], "Loops")
+        self.assertEqual(gaming_view["objective"], loops_topic.objective)
+        self.assertEqual(gaming_view["estimated_minutes"], 25)
+        self.assertIn("round_num", gaming_view["example"])
+
+        fallback_view = app.get_lesson_view_data(loops_topic, "Photography")
+        self.assertEqual(fallback_view["example"], loops_topic.hobby_examples["Default"])
+
+    def test_task_completion_persistence(self):
+        student = Student("Bilal", hobby="Music", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+
+        task = StudyTask(student.id, "variables", "2026-12-03", "lesson", 15)
+        database.save_study_task_model(task, db_path=self.db_path)
+        self.assertEqual(task.status, "pending")
+
+        updated = app.complete_study_task(task, db_path=self.db_path)
+        self.assertTrue(updated)
+        self.assertEqual(task.status, "completed")
+
+        reloaded = database.load_study_tasks(student.id, db_path=self.db_path)
+        self.assertEqual(len(reloaded), 1)
+        self.assertEqual(reloaded[0].status, "completed")
+
+        with self.assertRaises(ValueError):
+            database.update_study_task_status(task.id, "invalid", db_path=self.db_path)
+
+
 if __name__ == "__main__":
     unittest.main()

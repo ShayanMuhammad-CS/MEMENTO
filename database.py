@@ -236,6 +236,26 @@ def load_study_tasks(student_id, db_path=DB_PATH):
     ]
 
 
+def update_study_task_status(task_id, status, db_path=DB_PATH):
+    """Update the status of an existing study task in SQLite."""
+    if status not in StudyTask.VALID_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(StudyTask.VALID_STATUSES)}."
+        )
+
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE study_tasks SET status = ? WHERE id = ?;",
+            (status, task_id),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
 def get_latest_diagnostic_scores(student_id, db_path=DB_PATH):
     """Return a dict of {topic_id: latest_score} from diagnostic quiz results."""
     conn = get_connection(db_path)
