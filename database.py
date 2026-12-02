@@ -305,6 +305,21 @@ def get_exercise_attempts(student_id, topic_id=None, db_path=DB_PATH):
         conn.close()
 
 
+def reschedule_study_task(task_id, new_date, db_path=DB_PATH):
+    """Update a study task's scheduled_date and reset status to pending."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE study_tasks SET scheduled_date = ?, status = 'pending' WHERE id = ?;",
+            (str(new_date), task_id),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
 def get_latest_diagnostic_scores(student_id, db_path=DB_PATH):
     """Return a dict of {topic_id: latest_score} from diagnostic quiz results."""
     conn = get_connection(db_path)

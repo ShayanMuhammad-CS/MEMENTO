@@ -1,6 +1,6 @@
 """Streamlit interface for MEMENTO student onboarding and diagnostic quiz."""
 
-from datetime import date
+from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
@@ -626,6 +626,162 @@ def render_progress_dashboard_page():
         )
 
 
+def sync_missed_tasks(tasks, today=None, db_path=database.DB_PATH):
+    """Mark overdue pending tasks (scheduled_date < today) as missed in SQLite."""
+    today_str = str(today or date.today().isoformat())
+    newly_missed = []
+    for task in tasks:
+        if task.status == "pending" and task.scheduled_date < today_str:
+            task.mark_missed()
+            database.update_study_task_status(task.id, task.status, db_path=db_path)
+            newly_missed.append(task)
+    return newly_missed
+
+
+def reschedule_task_to_future(task, new_date, today=None, db_path=database.DB_PATH):
+    """Reschedule a task to a future date and reset its status to pending."""
+    today_str = str(today or date.today().isoformat())
+    new_date_str = str(new_date)
+    if new_date_str <= today_str:
+        raise ValueError("Please choose a future date after today.")
+
+    task.scheduled_date = new_date_str
+    task.status = "pending"
+    return database.reschedule_study_task(task.id, new_date_str, db_path=db_path)
+
+
+def get_revision_and_missed_data(
+    student, topics, today=None, db_path=database.DB_PATH
+):
+    """Sync missed tasks and build revision recommendations without duplicating logic."""
+    tasks = database.load_study_tasks(student.id, db_path=db_path)
+    sync_missed_tasks(tasks, today=today, db_path=db_path)
+
+    missed_tasks = [t for t in tasks if t.status == "missed"]
+    diag_scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+
+    missed_by_topic = {}
+    for task in missed_tasks:
+        missed_by_topic[task.topic_id] = missed_by_topic.get(task.topic_id, 0) + 1
+
+    topic_titles = {t.topic_id: t.title for t in topics}
+    all_topic_ids = list(dict.fromkeys(list(diag_scores.keys()) + list(missed_by_topic.keys())))
+
+    recommendations = []
+    if all_topic_ids:
+        rec_df = pd.DataFrame(
+            [
+                {
+                    "topic_id": tid,
+                    "score": diag_scores.get(tid, 100.0),
+                    "missed_tasks": missed_by_topic.get(tid, 0),
+                }
+                for tid in all_topic_ids
+            ]
+        )
+        raw_recs = LearningManager(student, topics).get_revision_recommendations(rec_df)
+        recommendations = [
+            {
+                "topic_id": r["topic_id"],
+                "Topic": topic_titles.get(r["topic_id"], r["topic_id"]),
+                "Score (%)": r["latest_score"],
+                "Missed Tasks": r["missed_tasks"],
+                "Recommendation": r["status"],
+            }
+            for r in raw_recs
+        ]
+
+    below_70 = [r for r in recommendations if r["Score (%)"] < 70.0]
+    return {
+        "below_70": below_70,
+        "missed_tasks": missed_tasks,
+        "recommendations": recommendations,
+    }
+
+
+def render_revision_and_missed_page():
+    """Render the Revision & Missed Tasks page."""
+    st.title("Revision & Missed Tasks")
+    st.write(
+        "Review topics scoring below 70%, see revision recommendations, and "
+        "complete or reschedule overdue tasks."
+    )
+
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return
+
+    selected_student = st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+
+    topics = planner.load_topics()
+    topic_map = {t.topic_id: t for t in topics}
+    data = get_revision_and_missed_data(selected_student, topics)
+
+    st.subheader("Topics Below 70%")
+    if not data["below_70"]:
+        st.info("No topics are currently below 70%.")
+    else:
+        for item in data["below_70"]:
+            st.write(f"- **{item['Topic']}:** {item['Score (%)']}%")
+
+    st.subheader("Revision Recommendations")
+    if not data["recommendations"]:
+        st.info("No diagnostic scores or missed tasks recorded yet.")
+    else:
+        rec_df = pd.DataFrame(
+            [
+                {
+                    "Topic": r["Topic"],
+                    "Score (%)": r["Score (%)"],
+                    "Missed Tasks": r["Missed Tasks"],
+                    "Recommendation": r["Recommendation"],
+                }
+                for r in data["recommendations"]
+            ]
+        )
+        st.dataframe(rec_df, width="stretch", hide_index=True)
+
+    st.subheader("Missed Tasks")
+    missed_tasks = data["missed_tasks"]
+    if not missed_tasks:
+        st.info("No missed tasks found.")
+        return
+
+    selected_task = st.selectbox(
+        "Select Missed Task",
+        missed_tasks,
+        format_func=lambda t: (
+            f"{topic_map[t.topic_id].title if t.topic_id in topic_map else t.topic_id} "
+            f"(Scheduled: {t.scheduled_date})"
+        ),
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Mark Missed Task Completed"):
+            complete_study_task(selected_task)
+            st.success("Missed task marked as completed!")
+            st.rerun()
+
+    with col2:
+        tomorrow = date.today() + timedelta(days=1)
+        new_date = st.date_input(
+            "New Future Date", value=tomorrow, min_value=tomorrow
+        )
+        if st.button("Reschedule Task"):
+            try:
+                reschedule_task_to_future(selected_task, new_date)
+                st.success(f"Task rescheduled to {new_date}!")
+                st.rerun()
+            except ValueError as err:
+                st.error(str(err))
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(page_title="MEMENTO", layout="centered")
@@ -640,6 +796,7 @@ def main():
             "Lesson Learning",
             "Exercise Practice",
             "Progress Dashboard",
+            "Revision & Missed Tasks",
         ],
     )
     if page == "Profile Setup":
@@ -652,8 +809,10 @@ def main():
         render_lesson_learning_page()
     elif page == "Exercise Practice":
         render_exercise_practice_page()
-    else:
+    elif page == "Progress Dashboard":
         render_progress_dashboard_page()
+    else:
+        render_revision_and_missed_page()
 
 
 if __name__ == "__main__":

@@ -616,5 +616,93 @@ class TestProgressDashboard(unittest.TestCase):
         self.assertEqual(len(summary["recommendations"]), 2)
 
 
+class TestRevisionAndMissedTasks(unittest.TestCase):
+    """Tests for missed task detection, revision data, and rescheduling."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_revision.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_sync_missed_tasks_ignores_today_and_future(self):
+        student = Student("Hamza", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+
+        past_pending = StudyTask(student.id, "variables", "2026-12-01", "lesson", 15)
+        today_pending = StudyTask(student.id, "data_types", "2026-12-03", "lesson", 15)
+        future_pending = StudyTask(student.id, "loops", "2026-12-05", "lesson", 25)
+        past_done = StudyTask(
+            student.id, "operators", "2026-12-01", "lesson", 20, status="completed"
+        )
+        for task in (past_pending, today_pending, future_pending, past_done):
+            database.save_study_task_model(task, db_path=self.db_path)
+
+        tasks = database.load_study_tasks(student.id, db_path=self.db_path)
+        newly_missed = app.sync_missed_tasks(
+            tasks, today="2026-12-03", db_path=self.db_path
+        )
+        self.assertEqual([t.topic_id for t in newly_missed], ["variables"])
+
+        reloaded = {
+            t.topic_id: t.status
+            for t in database.load_study_tasks(student.id, db_path=self.db_path)
+        }
+        self.assertEqual(reloaded["variables"], "missed")
+        self.assertEqual(reloaded["data_types"], "pending")
+        self.assertEqual(reloaded["loops"], "pending")
+        self.assertEqual(reloaded["operators"], "completed")
+
+    def test_revision_data_and_reschedule_or_complete(self):
+        student = Student("Mariam", hobby="Music", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        t1 = StudyTask(student.id, "loops", "2026-12-01", "lesson", 25)
+        t2 = StudyTask(student.id, "loops", "2026-12-02", "lesson", 25)
+        database.save_study_task_model(t1, db_path=self.db_path)
+        database.save_study_task_model(t2, db_path=self.db_path)
+
+        database.save_quiz_result(
+            student.id, "variables", "diagnostic", 90.0, "2026-12-01", db_path=self.db_path
+        )
+        database.save_quiz_result(
+            student.id, "loops", "diagnostic", 55.0, "2026-12-01", db_path=self.db_path
+        )
+
+        data = app.get_revision_and_missed_data(
+            student, topics, today="2026-12-03", db_path=self.db_path
+        )
+        self.assertEqual([item["topic_id"] for item in data["below_70"]], ["loops"])
+        self.assertEqual(len(data["missed_tasks"]), 2)
+        recs = {r["topic_id"]: r["Recommendation"] for r in data["recommendations"]}
+        self.assertEqual(recs["loops"], "High Priority Revision")
+        self.assertEqual(recs["variables"], "On Track")
+
+        with self.assertRaises(ValueError):
+            app.reschedule_task_to_future(
+                data["missed_tasks"][0],
+                "2026-12-03",
+                today="2026-12-03",
+                db_path=self.db_path,
+            )
+
+        app.reschedule_task_to_future(
+            data["missed_tasks"][0],
+            "2026-12-10",
+            today="2026-12-03",
+            db_path=self.db_path,
+        )
+        app.complete_study_task(data["missed_tasks"][1], db_path=self.db_path)
+
+        reloaded = database.load_study_tasks(student.id, db_path=self.db_path)
+        by_id = {t.id: t for t in reloaded}
+        self.assertEqual(by_id[t1.id].status, "pending")
+        self.assertEqual(by_id[t1.id].scheduled_date, "2026-12-10")
+        self.assertEqual(by_id[t2.id].status, "completed")
+
+
 if __name__ == "__main__":
     unittest.main()
