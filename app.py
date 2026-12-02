@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 import html
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -1577,18 +1578,43 @@ def render_revision_and_missed_page():
                 st.error(str(err))
 
 
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "memento_logo.svg"
+
+
+def _render_sidebar_brand():
+    """Render the custom MEMENTO SVG logo and wordmark in the sidebar."""
+    svg_markup = LOGO_PATH.read_text(encoding="utf-8") if LOGO_PATH.exists() else ""
+    st.sidebar.markdown(
+        f"""
+        <div style="display:flex; align-items:center; gap:0.7rem; padding:0.15rem 0.1rem;">
+            <div style="width:38px; height:38px; flex-shrink:0;">
+                {svg_markup}
+            </div>
+            <div>
+                <div style="font-size:1.15rem; font-weight:800; letter-spacing:0.04em; color:#FFFFFF; line-height:1.1;">
+                    MEMENTO
+                </div>
+                <div style="font-size:0.74rem; color:#94A3B8; margin-top:0.15rem;">
+                    Multi-Skill Learning Platform
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(
         page_title="MEMENTO — Adaptive Learning",
-        page_icon=":material/school:",
+        page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else ":material/school:",
         layout="wide",
     )
     inject_saas_theme()
     database.create_tables()
 
-    st.sidebar.markdown("## :material/school: MEMENTO")
-    st.sidebar.caption("Multi-Skill Learning Platform")
+    _render_sidebar_brand()
     st.sidebar.divider()
 
     if "nav_page" not in st.session_state:
