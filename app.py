@@ -1,5 +1,6 @@
 """Streamlit multi-skill education-platform UI for MEMENTO."""
 
+import base64
 from datetime import date, timedelta
 import html
 from pathlib import Path
@@ -1583,29 +1584,24 @@ LOGO_PATH = Path(__file__).resolve().parent / "assets" / "memento_logo.svg"
 
 def _render_sidebar_brand():
     """Render the custom MEMENTO SVG logo and wordmark in the sidebar."""
-    svg_markup = (
-        LOGO_PATH.read_text(encoding="utf-8")
-        .replace('width="64" height="64"', 'width="38" height="38"')
-        if LOGO_PATH.exists()
-        else ""
+    logo_html = ""
+    if LOGO_PATH.exists():
+        b64_logo = base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
+        logo_html = (
+            f'<img src="data:image/svg+xml;base64,{b64_logo}" '
+            'width="40" height="40" alt="MEMENTO" '
+            'style="display:block; flex-shrink:0;" />'
+        )
+    brand_html = (
+        '<div style="display:flex; align-items:center; gap:12px; padding:4px 2px;">'
+        f"{logo_html}"
+        '<div style="display:flex; flex-direction:column; justify-content:center;">'
+        '<div style="font-size:1.15rem; font-weight:800; letter-spacing:0.04em; color:#FFFFFF; line-height:1.15;">MEMENTO</div>'
+        '<div style="font-size:0.72rem; color:#94A3B8; line-height:1.25; white-space:nowrap;">Multi-Skill Platform</div>'
+        "</div>"
+        "</div>"
     )
-    st.sidebar.html(
-        f"""
-        <div style="display:flex; align-items:center; gap:0.7rem; padding:0.15rem 0.1rem; font-family:'Inter',sans-serif;">
-            <div style="width:38px; height:38px; flex-shrink:0; line-height:0;">
-                {svg_markup}
-            </div>
-            <div>
-                <div style="font-size:1.15rem; font-weight:800; letter-spacing:0.04em; color:#FFFFFF; line-height:1.1;">
-                    MEMENTO
-                </div>
-                <div style="font-size:0.74rem; color:#94A3B8; margin-top:0.15rem;">
-                    Multi-Skill Learning Platform
-                </div>
-            </div>
-        </div>
-        """
-    )
+    st.sidebar.markdown(brand_html, unsafe_allow_html=True)
 
 
 def main():
