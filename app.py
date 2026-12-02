@@ -57,6 +57,19 @@ def evaluate_and_save_diagnostic(
     return results
 
 
+def _select_student():
+    """Load saved students and render a consistent student selector."""
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return None
+    return st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+
+
 def render_profile_page():
     """Render the welcome page and student profile form."""
     st.title("MEMENTO")
@@ -125,16 +138,9 @@ def render_diagnostic_quiz_page():
         "knowledge gaps (topics scoring below 70%)."
     )
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
 
     topics = planner.load_topics()
     submitted_key = f"diagnostic_submitted_{selected_student.id}"
@@ -233,16 +239,9 @@ def render_study_plan_page():
         "and daily study time limit."
     )
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
     st.caption(
         f"Hobby Theme: **{selected_student.hobby}** | "
         f"Daily Limit: **{selected_student.daily_minutes} min/day**"
@@ -307,16 +306,9 @@ def render_lesson_learning_page():
         "tailored to your hobby, and mark it completed."
     )
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
 
     tasks = database.load_study_tasks(selected_student.id)
     if not tasks:
@@ -416,16 +408,9 @@ def render_exercise_practice_page():
         "expected output or your answer."
     )
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
 
     tasks = database.load_study_tasks(selected_student.id)
     if not tasks:
@@ -485,8 +470,11 @@ def render_exercise_practice_page():
             st.write(f"- {att['date_attempted']}: **{outcome}**")
 
 
-def compute_progress_summary(student, topics, db_path=database.DB_PATH):
+def compute_progress_summary(student, topics, today=None, db_path=database.DB_PATH):
     """Calculate student progress metrics and diagnostic summary using Pandas."""
+    task_models = database.load_study_tasks(student.id, db_path=db_path)
+    sync_missed_tasks(task_models, today=today, db_path=db_path)
+
     tasks = database.get_study_tasks(student.id, db_path=db_path)
     attempts = database.get_exercise_attempts(student.id, db_path=db_path)
     diag_scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
@@ -569,16 +557,9 @@ def render_progress_dashboard_page():
     st.title("Progress Dashboard")
     st.write("Track your completed lessons, task progress, exercises, and quiz scores.")
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
 
     topics = planner.load_topics()
     summary = compute_progress_summary(selected_student, topics)
@@ -707,16 +688,9 @@ def render_revision_and_missed_page():
         "complete or reschedule overdue tasks."
     )
 
-    students = database.load_students()
-    if not students:
-        st.info("Please create a student profile first on the Profile Setup page.")
+    selected_student = _select_student()
+    if not selected_student:
         return
-
-    selected_student = st.selectbox(
-        "Select Student",
-        students,
-        format_func=lambda s: f"{s.name} (ID: {s.id})",
-    )
 
     topics = planner.load_topics()
     topic_map = {t.topic_id: t for t in topics}

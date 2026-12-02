@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import database
-from models import LearningManager, Student, StudyTask, Topic
+from models import LearningManager, Topic
 
 CONTENT_PATH = Path(__file__).resolve().parent / "content.json"
 

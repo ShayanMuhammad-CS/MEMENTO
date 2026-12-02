@@ -704,5 +704,91 @@ class TestRevisionAndMissedTasks(unittest.TestCase):
         self.assertEqual(by_id[t2.id].status, "completed")
 
 
+class TestEndToEndStudentJourney(unittest.TestCase):
+    """End-to-end integration test covering the full student workflow."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_e2e.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_complete_student_journey_registration_to_revision(self):
+        # 1. Registration
+        student = Student("Ali", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        self.assertIsNotNone(student.id)
+
+        # 2. Diagnostic Quiz (2 gaps: loops, lists)
+        topics = planner.load_topics()
+        answers = {}
+        for topic in topics:
+            for idx, q in enumerate(topic.quiz_questions):
+                key = f"{topic.topic_id}_{idx}"
+                answers[key] = (
+                    "wrong" if topic.topic_id in {"loops", "lists"} else q["answer"]
+                )
+        diag_results = app.evaluate_and_save_diagnostic(
+            student, topics, answers, date_taken="2026-12-03", db_path=self.db_path
+        )
+        self.assertTrue(diag_results["loops"]["is_gap"])
+        self.assertTrue(diag_results["lists"]["is_gap"])
+        self.assertFalse(diag_results["variables"]["is_gap"])
+
+        # 3. Personalized Study Plan
+        plan = app.generate_plan_if_missing(
+            student, start_date="2026-12-03", db_path=self.db_path
+        )
+        self.assertTrue(plan["created"])
+        self.assertEqual([t.topic_id for t in plan["tasks"]], ["loops", "lists"])
+
+        # 4. Lesson Learning (Gaming example + mark loops completed)
+        loops_topic = next(t for t in topics if t.topic_id == "loops")
+        lesson_view = app.get_lesson_view_data(loops_topic, student.hobby)
+        self.assertIn("round_num", lesson_view["example"])
+        app.complete_study_task(plan["tasks"][0], db_path=self.db_path)
+
+        # 5. Exercise Practice (pass loops exercise)
+        ex_res = app.submit_exercise_attempt(
+            student,
+            loops_topic,
+            "1\n2\n3",
+            date_attempted="2026-12-03",
+            db_path=self.db_path,
+        )
+        self.assertTrue(ex_res["passed"])
+
+        # 6. Progress Dashboard (before due date of lists)
+        summary = app.compute_progress_summary(
+            student, topics, today="2026-12-03", db_path=self.db_path
+        )
+        self.assertEqual(summary["completed_lessons"], 1)
+        self.assertEqual(summary["pending_tasks"], 1)
+        self.assertEqual(summary["overall_progress_pct"], 50.0)
+        self.assertEqual(summary["exercise_success_rate"], 100.0)
+
+        # 7. Revision & Missed Tasks (advance to 2026-12-05 -> lists is overdue)
+        rev_data = app.get_revision_and_missed_data(
+            student, topics, today="2026-12-05", db_path=self.db_path
+        )
+        self.assertEqual(
+            [item["topic_id"] for item in rev_data["below_70"]], ["loops", "lists"]
+        )
+        self.assertEqual([t.topic_id for t in rev_data["missed_tasks"]], ["lists"])
+
+        app.reschedule_task_to_future(
+            rev_data["missed_tasks"][0],
+            "2026-12-06",
+            today="2026-12-05",
+            db_path=self.db_path,
+        )
+        reloaded = database.load_study_tasks(student.id, db_path=self.db_path)
+        lists_task = next(t for t in reloaded if t.topic_id == "lists")
+        self.assertEqual(lists_task.status, "pending")
+        self.assertEqual(lists_task.scheduled_date, "2026-12-06")
+
+
 if __name__ == "__main__":
     unittest.main()
