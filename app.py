@@ -10,6 +10,7 @@ from models import LearningManager, Student
 import planner
 
 NAV_ITEMS = {
+    "Getting Started": ":material/explore: Learning Guide",
     "Profile Setup": ":material/person: Profile Setup",
     "Diagnostic Quiz": ":material/quiz: Diagnostic Quiz",
     "Personalized Study Plan": ":material/calendar_month: Study Plan",
@@ -310,6 +311,97 @@ def _select_student_and_journey():
         student_id=selected_student.id,
     )
     return effective_student, selected_journey
+
+
+def _go_to_page(page_name):
+    """Switch the active sidebar page via session_state callback."""
+    st.session_state["nav_page"] = page_name
+
+
+def render_learning_guide_page():
+    """Render the first-time step-by-step Learning Guide for new students."""
+    _render_page_header(
+        "explore",
+        "Welcome to MEMENTO — Learning Guide",
+        "New here? Follow these 7 simple steps in order to start your personalized learning journey.",
+    )
+
+    steps = [
+        (
+            "Step 1",
+            "Profile Setup",
+            "Create your student profile, choose a skill path (Python, LLMs / AI, C++, Web Design & Development, or Rust), pick your hobby theme, skill level, and daily study minutes.",
+            "person",
+        ),
+        (
+            "Step 2",
+            "Diagnostic Quiz",
+            "Take a short baseline quiz so MEMENTO can see which topics you already know (>= 70%) and which topics need focus (< 70%).",
+            "quiz",
+        ),
+        (
+            "Step 3",
+            "Personalized Study Plan",
+            "Generate your daily study calendar. MEMENTO automatically prioritizes your knowledge gaps without exceeding your daily study-time limit.",
+            "calendar_month",
+        ),
+        (
+            "Step 4",
+            "Lesson Learning",
+            "Open each scheduled topic, read the lesson and learning objective, study the example tailored to your hobby, and mark the lesson completed.",
+            "menu_book",
+        ),
+        (
+            "Step 5",
+            "Exercise Practice",
+            "Test what you learned with a graded topic quiz (with marks). Scores of 70% or higher count as passed.",
+            "code",
+        ),
+        (
+            "Step 6",
+            "Progress Dashboard",
+            "Track your completed lessons, pending tasks, exercise pass rate, diagnostic scores by topic, and compare multiple learning journeys.",
+            "monitoring",
+        ),
+        (
+            "Step 7",
+            "Revision & Missed Tasks",
+            "Review topics scoring below 70%, see revision recommendations, and mark overdue missed tasks completed or reschedule them to a future date.",
+            "replay",
+        ),
+    ]
+
+    cols = st.columns(2, gap="medium")
+    for idx, (step_num, title, desc, _icon) in enumerate(steps):
+        with cols[idx % 2]:
+            st.markdown(
+                f"""
+                <div class="memento-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                        <strong>{html.escape(title)}</strong>
+                        {_badge_html(step_num, "info")}
+                    </div>
+                    <div style="font-size:0.88rem; color:#475569;">
+                        {html.escape(desc)}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    st.divider()
+    col_cta1, col_cta2 = st.columns([1.4, 1], gap="medium")
+    with col_cta1:
+        st.info(
+            "**Where to start?** Begin with **Step 1: Profile Setup** to create your profile and first learning journey."
+        )
+    with col_cta2:
+        st.button(
+            "Start Step 1: Profile Setup →",
+            on_click=_go_to_page,
+            args=("Profile Setup",),
+            width="stretch",
+        )
 
 
 def render_profile_page():
@@ -1399,13 +1491,19 @@ def main():
     st.sidebar.caption("Multi-Skill Learning Platform")
     st.sidebar.divider()
 
+    if "nav_page" not in st.session_state:
+        st.session_state["nav_page"] = "Getting Started"
+
     page = st.sidebar.radio(
         "Navigation",
         list(NAV_ITEMS.keys()),
         format_func=lambda key: NAV_ITEMS[key],
         label_visibility="collapsed",
+        key="nav_page",
     )
-    if page == "Profile Setup":
+    if page == "Getting Started":
+        render_learning_guide_page()
+    elif page == "Profile Setup":
         render_profile_page()
     elif page == "Diagnostic Quiz":
         render_diagnostic_quiz_page()
