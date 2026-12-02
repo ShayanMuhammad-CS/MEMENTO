@@ -256,6 +256,55 @@ def update_study_task_status(task_id, status, db_path=DB_PATH):
         conn.close()
 
 
+def save_exercise_attempt(
+    student_id, topic_id, passed, date_attempted, db_path=DB_PATH
+):
+    """Save an exercise attempt (passed: bool/int) and return its generated ID."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO exercise_attempts (student_id, topic_id, passed, date_attempted)
+            VALUES (?, ?, ?, ?);
+            """,
+            (student_id, topic_id, 1 if passed else 0, str(date_attempted)),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def get_exercise_attempts(student_id, topic_id=None, db_path=DB_PATH):
+    """Retrieve exercise attempts for a student as a list of dictionaries."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        if topic_id is not None:
+            cursor.execute(
+                """
+                SELECT * FROM exercise_attempts
+                WHERE student_id = ? AND topic_id = ?
+                ORDER BY id DESC;
+                """,
+                (student_id, topic_id),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT * FROM exercise_attempts
+                WHERE student_id = ?
+                ORDER BY id DESC;
+                """,
+                (student_id,),
+            )
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
+
 def get_latest_diagnostic_scores(student_id, db_path=DB_PATH):
     """Return a dict of {topic_id: latest_score} from diagnostic quiz results."""
     conn = get_connection(db_path)

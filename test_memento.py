@@ -492,5 +492,70 @@ class TestLessonLearning(unittest.TestCase):
             database.update_study_task_status(task.id, "invalid", db_path=self.db_path)
 
 
+class TestExercisePractice(unittest.TestCase):
+    """Tests for exercise prompts, rule-based checking, and DB persistence."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_exercise.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_exercise_prompt_hobby_and_fallback(self):
+        topics = planner.load_topics()
+        vars_topic = next(t for t in topics if t.topic_id == "variables")
+        self.assertIn("player_level", app.get_exercise_prompt(vars_topic, "Gaming"))
+        self.assertIn("level", app.get_exercise_prompt(vars_topic, "Photography"))
+
+    def test_rule_based_checking_without_code_execution(self):
+        topics = planner.load_topics()
+        vars_topic = next(t for t in topics if t.topic_id == "variables")
+        loops_topic = next(t for t in topics if t.topic_id == "loops")
+        cond_topic = next(t for t in topics if t.topic_id == "conditions")
+
+        self.assertTrue(app.check_exercise_submission(vars_topic, " 2 "))
+        self.assertFalse(app.check_exercise_submission(vars_topic, "1 + 1"))
+        self.assertTrue(app.check_exercise_submission(loops_topic, "1\n2\n3"))
+        self.assertTrue(app.check_exercise_submission(cond_topic, "pass"))
+        self.assertFalse(app.check_exercise_submission(cond_topic, "Fail"))
+
+    def test_submit_and_save_exercise_attempt(self):
+        student = Student("Zara", hobby="Sports", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+        vars_topic = next(t for t in topics if t.topic_id == "variables")
+
+        with self.assertRaises(ValueError):
+            app.submit_exercise_attempt(
+                student, vars_topic, "   ", db_path=self.db_path
+            )
+
+        pass_res = app.submit_exercise_attempt(
+            student,
+            vars_topic,
+            "2",
+            date_attempted="2026-12-03",
+            db_path=self.db_path,
+        )
+        self.assertTrue(pass_res["passed"])
+
+        fail_res = app.submit_exercise_attempt(
+            student,
+            vars_topic,
+            "5",
+            date_attempted="2026-12-03",
+            db_path=self.db_path,
+        )
+        self.assertFalse(fail_res["passed"])
+
+        attempts = database.get_exercise_attempts(
+            student.id, vars_topic.topic_id, db_path=self.db_path
+        )
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual([a["passed"] for a in attempts], [0, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -363,6 +363,128 @@ def render_lesson_learning_page():
         st.rerun()
 
 
+def get_exercise_prompt(topic, hobby):
+    """Return the hobby-themed exercise prompt or default prompt."""
+    hobby_prompts = topic.exercise.get("hobby_prompts", {})
+    if hobby in hobby_prompts:
+        return hobby_prompts[hobby]
+    if "Default" in hobby_prompts:
+        return hobby_prompts["Default"]
+    return topic.exercise.get("prompt", "")
+
+
+def check_exercise_submission(topic, student_input):
+    """Compare student input against expected_output without executing code."""
+    submitted = (student_input or "").replace("\r\n", "\n").strip()
+    expected = str(topic.exercise.get("expected_output", "")).replace("\r\n", "\n").strip()
+    if not submitted or not expected:
+        return False
+    if submitted.lower() == expected.lower():
+        return True
+    lines = [line.strip().lower() for line in submitted.splitlines() if line.strip()]
+    return expected.lower() in lines
+
+
+def submit_exercise_attempt(
+    student, topic, student_input, date_attempted=None, db_path=database.DB_PATH
+):
+    """Validate, check, and save an exercise attempt to exercise_attempts."""
+    if not (student_input or "").strip():
+        raise ValueError("Please enter your answer before submitting.")
+
+    passed = check_exercise_submission(topic, student_input)
+    date_str = str(date_attempted or date.today().isoformat())
+    attempt_id = database.save_exercise_attempt(
+        student_id=student.id,
+        topic_id=topic.topic_id,
+        passed=passed,
+        date_attempted=date_str,
+        db_path=db_path,
+    )
+    return {
+        "attempt_id": attempt_id,
+        "passed": passed,
+        "expected_output": topic.exercise.get("expected_output", ""),
+    }
+
+
+def render_exercise_practice_page():
+    """Render the Exercise Practice page for scheduled topics."""
+    st.title("Exercise Practice")
+    st.write(
+        "Select a scheduled topic, read the exercise prompt, and submit the "
+        "expected output or your answer."
+    )
+
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return
+
+    selected_student = st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+
+    tasks = database.load_study_tasks(selected_student.id)
+    if not tasks:
+        st.info(
+            "No scheduled study tasks found. Generate a Personalized Study Plan first."
+        )
+        return
+
+    topics = planner.load_topics()
+    topic_map = {t.topic_id: t for t in topics}
+
+    selected_task = st.selectbox(
+        "Select Scheduled Topic",
+        tasks,
+        format_func=lambda t: (
+            f"{topic_map[t.topic_id].title if t.topic_id in topic_map else t.topic_id} "
+            f"({t.scheduled_date})"
+        ),
+    )
+
+    topic = topic_map.get(selected_task.topic_id)
+    if not topic:
+        st.error(f"Topic '{selected_task.topic_id}' was not found in content.json.")
+        return
+
+    st.subheader(f"{topic.title} — Exercise")
+    st.caption(f"Hobby Theme: **{selected_student.hobby}**")
+    st.write(get_exercise_prompt(topic, selected_student.hobby))
+
+    with st.form("exercise_form"):
+        student_input = st.text_area(
+            "Your Answer / Expected Output",
+            placeholder="Enter the expected output for this exercise...",
+            height=120,
+        )
+        submitted = st.form_submit_button("Submit Exercise")
+
+    if submitted:
+        try:
+            result = submit_exercise_attempt(selected_student, topic, student_input)
+            if result["passed"]:
+                st.success("Passed! Great job—your attempt has been saved.")
+            else:
+                st.error(
+                    f"Not quite. Expected output: `{result['expected_output']}` "
+                    "(attempt saved)."
+                )
+        except ValueError as err:
+            st.warning(str(err))
+
+    attempts = database.get_exercise_attempts(selected_student.id, topic.topic_id)
+    if attempts:
+        st.divider()
+        st.subheader("Recent Attempts")
+        for att in attempts[:5]:
+            outcome = "Passed" if att["passed"] == 1 else "Failed"
+            st.write(f"- {att['date_attempted']}: **{outcome}**")
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(page_title="MEMENTO", layout="centered")
@@ -375,6 +497,7 @@ def main():
             "Diagnostic Quiz",
             "Personalized Study Plan",
             "Lesson Learning",
+            "Exercise Practice",
         ],
     )
     if page == "Profile Setup":
@@ -383,8 +506,10 @@ def main():
         render_diagnostic_quiz_page()
     elif page == "Personalized Study Plan":
         render_study_plan_page()
-    else:
+    elif page == "Lesson Learning":
         render_lesson_learning_page()
+    else:
+        render_exercise_practice_page()
 
 
 if __name__ == "__main__":
