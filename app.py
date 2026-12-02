@@ -485,6 +485,147 @@ def render_exercise_practice_page():
             st.write(f"- {att['date_attempted']}: **{outcome}**")
 
 
+def compute_progress_summary(student, topics, db_path=database.DB_PATH):
+    """Calculate student progress metrics and diagnostic summary using Pandas."""
+    tasks = database.get_study_tasks(student.id, db_path=db_path)
+    attempts = database.get_exercise_attempts(student.id, db_path=db_path)
+    diag_scores = database.get_latest_diagnostic_scores(student.id, db_path=db_path)
+
+    tasks_df = pd.DataFrame(tasks)
+    if tasks_df.empty:
+        total_tasks = 0
+        completed_lessons = 0
+        pending_tasks = 0
+        missed_by_topic = {}
+    else:
+        total_tasks = len(tasks_df)
+        completed_lessons = int((tasks_df["status"] == "completed").sum())
+        pending_tasks = int((tasks_df["status"] == "pending").sum())
+        missed_df = tasks_df[tasks_df["status"] == "missed"]
+        missed_by_topic = (
+            missed_df.groupby("topic_id").size().to_dict()
+            if not missed_df.empty
+            else {}
+        )
+
+    overall_progress_pct = (
+        round((completed_lessons / total_tasks) * 100.0, 1) if total_tasks > 0 else 0.0
+    )
+
+    attempts_df = pd.DataFrame(attempts)
+    if attempts_df.empty:
+        total_attempts = 0
+        exercise_success_rate = None
+    else:
+        total_attempts = len(attempts_df)
+        exercise_success_rate = round(float(attempts_df["passed"].mean()) * 100.0, 1)
+
+    topic_titles = {t.topic_id: t.title for t in topics}
+    diag_rows = [
+        {"Topic": topic_titles.get(tid, tid), "Score (%)": score}
+        for tid, score in diag_scores.items()
+    ]
+    diagnostic_df = pd.DataFrame(diag_rows)
+
+    recommendations = []
+    if diag_scores:
+        rec_input_df = pd.DataFrame(
+            [
+                {
+                    "topic_id": tid,
+                    "score": score,
+                    "missed_tasks": missed_by_topic.get(tid, 0),
+                }
+                for tid, score in diag_scores.items()
+            ]
+        )
+        raw_recs = LearningManager(student, topics).get_revision_recommendations(
+            rec_input_df
+        )
+        recommendations = [
+            {
+                "Topic": topic_titles.get(r["topic_id"], r["topic_id"]),
+                "Score (%)": r["latest_score"],
+                "Missed Tasks": r["missed_tasks"],
+                "Recommendation": r["status"],
+            }
+            for r in raw_recs
+        ]
+
+    return {
+        "total_tasks": total_tasks,
+        "completed_lessons": completed_lessons,
+        "pending_tasks": pending_tasks,
+        "overall_progress_pct": overall_progress_pct,
+        "total_attempts": total_attempts,
+        "exercise_success_rate": exercise_success_rate,
+        "diagnostic_df": diagnostic_df,
+        "recommendations": recommendations,
+    }
+
+
+def render_progress_dashboard_page():
+    """Render the Progress Dashboard using SQLite data and Pandas."""
+    st.title("Progress Dashboard")
+    st.write("Track your completed lessons, task progress, exercises, and quiz scores.")
+
+    students = database.load_students()
+    if not students:
+        st.info("Please create a student profile first on the Profile Setup page.")
+        return
+
+    selected_student = st.selectbox(
+        "Select Student",
+        students,
+        format_func=lambda s: f"{s.name} (ID: {s.id})",
+    )
+
+    topics = planner.load_topics()
+    summary = compute_progress_summary(selected_student, topics)
+
+    has_any_activity = (
+        summary["total_tasks"] > 0
+        or summary["total_attempts"] > 0
+        or not summary["diagnostic_df"].empty
+    )
+    if not has_any_activity:
+        st.info(
+            "No activity recorded yet for this student. Complete the Diagnostic Quiz, "
+            "generate a Personalized Study Plan, or try an Exercise to see your progress."
+        )
+        return
+
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Completed Lessons", summary["completed_lessons"])
+    col2.metric("Pending Tasks", summary["pending_tasks"])
+    col3.metric(
+        "Exercise Success",
+        (
+            f"{summary['exercise_success_rate']}%"
+            if summary["exercise_success_rate"] is not None
+            else "N/A"
+        ),
+    )
+    col4.metric("Overall Progress", f"{summary['overall_progress_pct']}%")
+
+    st.progress(summary["overall_progress_pct"] / 100.0)
+
+    st.subheader("Diagnostic Scores by Topic")
+    if summary["diagnostic_df"].empty:
+        st.info("No diagnostic quiz results recorded yet.")
+    else:
+        st.bar_chart(summary["diagnostic_df"].set_index("Topic")["Score (%)"])
+        st.dataframe(summary["diagnostic_df"], width="stretch", hide_index=True)
+
+    if summary["recommendations"]:
+        st.subheader("Revision Recommendations")
+        st.dataframe(
+            pd.DataFrame(summary["recommendations"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+
 def main():
     """Configure the Streamlit app and route between pages."""
     st.set_page_config(page_title="MEMENTO", layout="centered")
@@ -498,6 +639,7 @@ def main():
             "Personalized Study Plan",
             "Lesson Learning",
             "Exercise Practice",
+            "Progress Dashboard",
         ],
     )
     if page == "Profile Setup":
@@ -508,8 +650,10 @@ def main():
         render_study_plan_page()
     elif page == "Lesson Learning":
         render_lesson_learning_page()
-    else:
+    elif page == "Exercise Practice":
         render_exercise_practice_page()
+    else:
+        render_progress_dashboard_page()
 
 
 if __name__ == "__main__":

@@ -557,5 +557,64 @@ class TestExercisePractice(unittest.TestCase):
         self.assertEqual([a["passed"] for a in attempts], [0, 1])
 
 
+class TestProgressDashboard(unittest.TestCase):
+    """Tests for Progress Dashboard calculations and empty-state handling."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "test_dashboard.db"
+        database.create_tables(self.db_path)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_empty_activity_handled_cleanly(self):
+        student = Student("Imran", hobby="Gaming", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        summary = app.compute_progress_summary(student, topics, db_path=self.db_path)
+        self.assertEqual(summary["total_tasks"], 0)
+        self.assertEqual(summary["completed_lessons"], 0)
+        self.assertEqual(summary["pending_tasks"], 0)
+        self.assertEqual(summary["overall_progress_pct"], 0.0)
+        self.assertIsNone(summary["exercise_success_rate"])
+        self.assertTrue(summary["diagnostic_df"].empty)
+        self.assertEqual(summary["recommendations"], [])
+
+    def test_progress_calculations_with_activity(self):
+        student = Student("Ayesha", hobby="Music", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        t1 = StudyTask(student.id, "variables", "2026-12-03", "lesson", 15, "completed")
+        t2 = StudyTask(student.id, "loops", "2026-12-04", "lesson", 25, "pending")
+        database.save_study_task_model(t1, db_path=self.db_path)
+        database.save_study_task_model(t2, db_path=self.db_path)
+
+        database.save_exercise_attempt(
+            student.id, "variables", True, "2026-12-03", db_path=self.db_path
+        )
+        database.save_exercise_attempt(
+            student.id, "loops", False, "2026-12-03", db_path=self.db_path
+        )
+
+        database.save_quiz_result(
+            student.id, "variables", "diagnostic", 100.0, "2026-12-03", db_path=self.db_path
+        )
+        database.save_quiz_result(
+            student.id, "loops", "diagnostic", 50.0, "2026-12-03", db_path=self.db_path
+        )
+
+        summary = app.compute_progress_summary(student, topics, db_path=self.db_path)
+        self.assertEqual(summary["total_tasks"], 2)
+        self.assertEqual(summary["completed_lessons"], 1)
+        self.assertEqual(summary["pending_tasks"], 1)
+        self.assertEqual(summary["overall_progress_pct"], 50.0)
+        self.assertEqual(summary["exercise_success_rate"], 50.0)
+        self.assertEqual(len(summary["diagnostic_df"]), 2)
+        self.assertEqual(len(summary["recommendations"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
