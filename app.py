@@ -11,99 +11,143 @@ import planner
 
 
 def inject_saas_theme():
-    """Apply consistent navy-sidebar SaaS styling across all MEMENTO pages."""
+    """Apply consistent navy-sidebar SaaS styling and responsive grid layout."""
     st.markdown(
         """
         <style>
-        /* Main canvas */
+        /* Main canvas & centered max-width container */
         .stApp {
             background-color: #F8FAFC;
             color: #0F172A;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
-        /* Navy Sidebar */
+        .block-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 1.5rem 2rem 2.5rem 2rem;
+        }
+        /* Compact Navy Sidebar */
         section[data-testid="stSidebar"] {
             background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
             border-right: 1px solid #334155;
+            min-width: 230px !important;
+            max-width: 245px !important;
+        }
+        section[data-testid="stSidebar"] > div:first-child {
+            padding: 1.25rem 0.9rem;
         }
         section[data-testid="stSidebar"] * {
             color: #E2E8F0 !important;
         }
         section[data-testid="stSidebar"] .stRadio > div {
             gap: 0.35rem;
+            width: 100%;
         }
         section[data-testid="stSidebar"] .stRadio label {
+            width: 100%;
+            display: flex;
+            align-items: center;
             background-color: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(148, 163, 184, 0.15);
-            border-radius: 10px;
-            padding: 0.55rem 0.85rem;
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 9px;
+            padding: 0.5rem 0.75rem;
+            margin: 0 !important;
+            font-size: 0.9rem;
             transition: all 0.15s ease-in-out;
         }
         section[data-testid="stSidebar"] .stRadio label:hover {
             background-color: rgba(79, 70, 229, 0.25);
             border-color: #6366F1;
         }
-        /* Cards */
+        /* Aligned Headings */
+        h1 {
+            font-size: 1.85rem !important;
+            font-weight: 700 !important;
+            margin-top: 0 !important;
+            margin-bottom: 0.2rem !important;
+            color: #0F172A !important;
+        }
+        h2, h3 {
+            font-weight: 600 !important;
+            margin-top: 0.5rem !important;
+            margin-bottom: 0.65rem !important;
+            color: #0F172A !important;
+        }
+        /* Equal-height KPI & Content Cards */
         .memento-card {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 1.15rem 1.25rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-            margin-bottom: 0.9rem;
+            border-radius: 12px;
+            padding: 1rem 1.15rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+            margin-bottom: 0.85rem;
         }
         .memento-kpi {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-top: 4px solid #4F46E5;
             border-radius: 12px;
-            padding: 1rem 1.1rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-            margin-bottom: 0.75rem;
+            padding: 0.95rem 1.05rem;
+            min-height: 112px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+            margin-bottom: 0.85rem;
         }
         .memento-kpi-label {
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             color: #64748B;
-            margin-bottom: 0.25rem;
         }
         .memento-kpi-value {
-            font-size: 1.75rem;
+            font-size: 1.65rem;
             font-weight: 700;
             color: #0F172A;
             line-height: 1.2;
+            margin: 0.2rem 0;
         }
         .memento-kpi-sub {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: #64748B;
-            margin-top: 0.25rem;
         }
         .memento-badge {
             display: inline-block;
             padding: 0.2rem 0.6rem;
             border-radius: 999px;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             font-weight: 600;
+            white-space: nowrap;
         }
         .badge-success { background-color: #DCFCE7; color: #166534; }
         .badge-warning { background-color: #FEF3C7; color: #92400E; }
         .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
         .badge-info    { background-color: #E0E7FF; color: #3730A3; }
         .badge-neutral { background-color: #F1F5F9; color: #334155; }
-        /* Primary Buttons */
+        /* Consistent Input & Button Heights */
         .stButton > button, .stFormSubmitButton > button {
             background-color: #4F46E5;
             color: #FFFFFF;
             border: none;
             border-radius: 9px;
             font-weight: 600;
-            padding: 0.5rem 1.1rem;
+            min-height: 2.65rem;
+            padding: 0.45rem 1.1rem;
         }
         .stButton > button:hover, .stFormSubmitButton > button:hover {
             background-color: #4338CA;
             color: #FFFFFF;
+        }
+        /* Responsive adjustments */
+        @media (max-width: 900px) {
+            .block-container {
+                padding: 1rem 1rem 2rem 1rem;
+            }
+            .memento-kpi {
+                min-height: auto;
+            }
         }
         </style>
         """,
@@ -990,16 +1034,23 @@ def render_revision_and_missed_page():
         st.info("No missed tasks found.")
         return
 
-    selected_task = st.selectbox(
-        "Select Missed Task",
-        missed_tasks,
-        format_func=lambda t: (
-            f"{topic_map[t.topic_id].title if t.topic_id in topic_map else t.topic_id} "
-            f"(Scheduled: {t.scheduled_date})"
-        ),
-    )
+    col_task, col_date = st.columns([1.3, 1], gap="medium")
+    with col_task:
+        selected_task = st.selectbox(
+            "Select Missed Task",
+            missed_tasks,
+            format_func=lambda t: (
+                f"{topic_map[t.topic_id].title if t.topic_id in topic_map else t.topic_id} "
+                f"(Scheduled: {t.scheduled_date})"
+            ),
+        )
+    with col_date:
+        tomorrow = date.today() + timedelta(days=1)
+        new_date = st.date_input(
+            "New Future Date", value=tomorrow, min_value=tomorrow
+        )
 
-    col1, col2 = st.columns(2, gap="large")
+    col1, col2 = st.columns(2, gap="medium")
     with col1:
         if st.button("Mark Missed Task Completed", width="stretch"):
             complete_study_task(selected_task)
@@ -1007,10 +1058,6 @@ def render_revision_and_missed_page():
             st.rerun()
 
     with col2:
-        tomorrow = date.today() + timedelta(days=1)
-        new_date = st.date_input(
-            "New Future Date", value=tomorrow, min_value=tomorrow
-        )
         if st.button("Reschedule Task", width="stretch"):
             try:
                 reschedule_task_to_future(selected_task, new_date)
