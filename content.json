@@ -1,1 +1,292 @@
-
+[
+  {
+    "topic_id": "variables",
+    "title": "Variables",
+    "objective": "Understand how to store and update values using named variables in Python.",
+    "lesson_text": "A variable is a named container that stores a value in memory. You create one using the '=' sign, like score = 10. You can update a variable anytime by assigning a new value to it.",
+    "hobby_examples": {
+      "Gaming": "player_health = 100\nplayer_health = player_health - 20\nprint(player_health)  # 80",
+      "Music": "song_volume = 75\nsong_volume = 90\nprint(song_volume)  # 90",
+      "Sports": "team_score = 2\nteam_score = team_score + 1\nprint(team_score)  # 3",
+      "Default": "points = 10\npoints = points + 5\nprint(points)  # 15"
+    },
+    "exercise": {
+      "prompt": "Create a variable named 'level' with value 1, increase it by 1, and print the result.",
+      "hobby_prompts": {
+        "Gaming": "Create a variable 'player_level' set to 1, add 1 when leveling up, and print it.",
+        "Music": "Create a variable 'track_number' set to 1, add 1 for the next song, and print it.",
+        "Sports": "Create a variable 'goals' set to 1, add 1 after scoring again, and print it.",
+        "Default": "Create a variable 'level' set to 1, add 1 to it, and print it."
+      },
+      "expected_output": "2"
+    },
+    "quiz_questions": [
+      {
+        "question": "Which symbol is used to assign a value to a variable in Python?",
+        "options": ["==", "=", ":", "->"],
+        "answer": "="
+      },
+      {
+        "question": "What will print(x) output after: x = 5; x = 8?",
+        "options": ["5", "8", "13", "Error"],
+        "answer": "8"
+      }
+    ],
+    "estimated_minutes": 15
+  },
+  {
+    "topic_id": "data_types",
+    "title": "Data Types",
+    "objective": "Identify and use Python's basic data types: int, float, str, and bool.",
+    "lesson_text": "Python has four core basic data types: integers (int, whole numbers like 5), floats (float, decimals like 3.14), strings (str, text in quotes like 'hello'), and booleans (bool, True or False). Use type() to check a value's type.",
+    "hobby_examples": {
+      "Gaming": "lives = 3          # int\ncrit_rate = 0.25   # float\nhero = 'Knight'    # str\nis_alive = True    # bool",
+      "Music": "tracks = 12        # int\nduration = 3.45    # float\nartist = 'Nova'    # str\nis_playing = False # bool",
+      "Sports": "jersey = 10        # int\nspeed = 9.8        # float\nplayer = 'Ali'     # str\nis_captain = True  # bool",
+      "Default": "age = 20           # int\nprice = 9.99       # float\nname = 'Alex'      # str\nis_active = True   # bool"
+    },
+    "exercise": {
+      "prompt": "Create one string variable and one boolean variable, then print type() of the boolean variable.",
+      "hobby_prompts": {
+        "Gaming": "Store a character name (str) and 'has_shield = True' (bool), then print type(has_shield).",
+        "Music": "Store a song title (str) and 'is_liked = True' (bool), then print type(is_liked).",
+        "Sports": "Store a team name (str) and 'is_winner = True' (bool), then print type(is_winner).",
+        "Default": "Store a name (str) and 'is_ready = True' (bool), then print type(is_ready)."
+      },
+      "expected_output": "<class 'bool'>"
+    },
+    "quiz_questions": [
+      {
+        "question": "Which data type is the value '42' (inside quotes)?",
+        "options": ["int", "float", "str", "bool"],
+        "answer": "str"
+      },
+      {
+        "question": "Which of these is a valid boolean value in Python?",
+        "options": ["true", "True", "'True'", "1.0"],
+        "answer": "True"
+      }
+    ],
+    "estimated_minutes": 15
+  },
+  {
+    "topic_id": "operators",
+    "title": "Operators",
+    "objective": "Use arithmetic (+, -, *, /, %) and comparison (==, !=, >, <) operators to compute and compare values.",
+    "lesson_text": "Arithmetic operators perform math (+, -, *, /, //, %), while comparison operators compare two values and return True or False (==, !=, >, <, >=, <=).",
+    "hobby_examples": {
+      "Gaming": "damage = 25 * 2\nis_ko = damage >= 50\nprint(damage, is_ko)  # 50 True",
+      "Music": "total_sec = 180 + 45\nis_long = total_sec > 200\nprint(total_sec, is_long)  # 225 True",
+      "Sports": "total_points = 3 * 2 + 1\nis_winning = total_points > 5\nprint(total_points, is_winning)  # 7 True",
+      "Default": "total = 10 + 5 * 2\nis_big = total > 15\nprint(total, is_big)  # 20 True"
+    },
+    "exercise": {
+      "prompt": "Calculate the remainder of 17 divided by 5 using '%' and print the result.",
+      "hobby_prompts": {
+        "Gaming": "You have 17 coins and chests cost 5 coins each. Use '%' to print leftover coins.",
+        "Music": "You have 17 songs and put 5 per mini-playlist. Use '%' to print leftover songs.",
+        "Sports": "You have 17 players and form teams of 5. Use '%' to print leftover players.",
+        "Default": "Compute 17 % 5 and print the remainder."
+      },
+      "expected_output": "2"
+    },
+    "quiz_questions": [
+      {
+        "question": "What is the result of 10 % 3 in Python?",
+        "options": ["3", "1", "0", "3.33"],
+        "answer": "1"
+      },
+      {
+        "question": "Which operator checks if two values are equal?",
+        "options": ["=", "==", "!=", "<>"],
+        "answer": "=="
+      }
+    ],
+    "estimated_minutes": 20
+  },
+  {
+    "topic_id": "conditions",
+    "title": "Conditions",
+    "objective": "Control program flow using if, elif, and else statements.",
+    "lesson_text": "Conditional statements let your program make decisions. Python checks the 'if' condition first; if it is False, it checks 'elif' conditions, and finally runs 'else' if none matched.",
+    "hobby_examples": {
+      "Gaming": "hp = 20\nif hp <= 0:\n    print('Game Over')\nelif hp < 30:\n    print('Low Health!')\nelse:\n    print('Healthy')",
+      "Music": "volume = 85\nif volume == 0:\n    print('Muted')\nelif volume > 80:\n    print('Loud')\nelse:\n    print('Normal')",
+      "Sports": "score = 3\nif score >= 3:\n    print('Hat-trick!')\nelif score > 0:\n    print('Scored')\nelse:\n    print('No goals')",
+      "Default": "temp = 32\nif temp > 30:\n    print('Hot')\nelif temp >= 20:\n    print('Warm')\nelse:\n    print('Cool')"
+    },
+    "exercise": {
+      "prompt": "Write an if/else check: if points >= 50 print 'Pass', otherwise print 'Try Again'. Test with points = 60.",
+      "hobby_prompts": {
+        "Gaming": "If xp >= 50 print 'Level Up', else print 'Keep Grinding'. Test with xp = 60.",
+        "Music": "If likes >= 50 print 'Trending', else print 'Growing'. Test with likes = 60.",
+        "Sports": "If stamina >= 50 print 'Ready', else print 'Rest'. Test with stamina = 60.",
+        "Default": "If points >= 50 print 'Pass', else print 'Try Again'. Test with points = 60."
+      },
+      "expected_output": "Pass"
+    },
+    "quiz_questions": [
+      {
+        "question": "Which keyword is used for 'else if' in Python?",
+        "options": ["elseif", "elif", "else if", "otherwise"],
+        "answer": "elif"
+      },
+      {
+        "question": "When does the 'else' block run?",
+        "options": [
+          "Always at the end",
+          "Only when all preceding if/elif conditions are False",
+          "Before the if block",
+          "Only when an error occurs"
+        ],
+        "answer": "Only when all preceding if/elif conditions are False"
+      }
+    ],
+    "estimated_minutes": 20
+  },
+  {
+    "topic_id": "loops",
+    "title": "Loops",
+    "objective": "Repeat actions efficiently using for loops and while loops.",
+    "lesson_text": "Loops repeat a block of code. A 'for' loop iterates over a sequence (like range(5) or a list), while a 'while' loop keeps running as long as its condition stays True.",
+    "hobby_examples": {
+      "Gaming": "for round_num in range(1, 4):\n    print('Round', round_num)",
+      "Music": "for beat in range(1, 5):\n    print('Beat', beat)",
+      "Sports": "for lap in range(1, 4):\n    print('Lap', lap)",
+      "Default": "for i in range(1, 4):\n    print('Step', i)"
+    },
+    "exercise": {
+      "prompt": "Use a for loop with range(1, 4) to print the numbers 1, 2, and 3 on separate lines.",
+      "hobby_prompts": {
+        "Gaming": "Use a for loop with range(1, 4) to print stage numbers 1, 2, and 3.",
+        "Music": "Use a for loop with range(1, 4) to print verse numbers 1, 2, and 3.",
+        "Sports": "Use a for loop with range(1, 4) to print period numbers 1, 2, and 3.",
+        "Default": "Use a for loop with range(1, 4) to print 1, 2, and 3."
+      },
+      "expected_output": "1\n2\n3"
+    },
+    "quiz_questions": [
+      {
+        "question": "How many times does 'for i in range(4):' run?",
+        "options": ["3 times", "4 times", "5 times", "Forever"],
+        "answer": "4 times"
+      },
+      {
+        "question": "Which loop runs as long as a condition remains True?",
+        "options": ["for", "while", "if", "def"],
+        "answer": "while"
+      }
+    ],
+    "estimated_minutes": 25
+  },
+  {
+    "topic_id": "functions",
+    "title": "Functions",
+    "objective": "Define reusable blocks of code with parameters and return values using def.",
+    "lesson_text": "A function is a reusable block of code defined with 'def'. Functions can accept inputs (parameters) and send back a result using 'return'.",
+    "hobby_examples": {
+      "Gaming": "def heal(hp, potion):\n    return hp + potion\nprint(heal(60, 25))  # 85",
+      "Music": "def total_beats(bars, beats_per_bar):\n    return bars * beats_per_bar\nprint(total_beats(4, 4))  # 16",
+      "Sports": "def calc_points(wins, draws):\n    return wins * 3 + draws\nprint(calc_points(3, 1))  # 10",
+      "Default": "def add(a, b):\n    return a + b\nprint(add(4, 6))  # 10"
+    },
+    "exercise": {
+      "prompt": "Define a function 'double(n)' that returns n * 2, then print double(5).",
+      "hobby_prompts": {
+        "Gaming": "Define 'double_xp(xp)' returning xp * 2, and print double_xp(5).",
+        "Music": "Define 'double_tempo(bpm)' returning bpm * 2, and print double_tempo(5).",
+        "Sports": "Define 'double_score(pts)' returning pts * 2, and print double_score(5).",
+        "Default": "Define 'double(n)' returning n * 2, and print double(5)."
+      },
+      "expected_output": "10"
+    },
+    "quiz_questions": [
+      {
+        "question": "Which keyword is used to define a function in Python?",
+        "options": ["func", "define", "def", "function"],
+        "answer": "def"
+      },
+      {
+        "question": "What does the 'return' keyword do inside a function?",
+        "options": [
+          "Restarts the function",
+          "Sends a value back to the caller and exits the function",
+          "Prints text to the screen",
+          "Deletes a variable"
+        ],
+        "answer": "Sends a value back to the caller and exits the function"
+      }
+    ],
+    "estimated_minutes": 25
+  },
+  {
+    "topic_id": "lists",
+    "title": "Lists",
+    "objective": "Store, access, and modify ordered collections of items using Python lists.",
+    "lesson_text": "A list holds multiple items in order inside square brackets, like items = ['a', 'b']. You access items by index starting at 0, and add new items with .append().",
+    "hobby_examples": {
+      "Gaming": "inventory = ['Sword', 'Shield']\ninventory.append('Potion')\nprint(inventory[0])  # Sword",
+      "Music": "playlist = ['Track 1', 'Track 2']\nplaylist.append('Track 3')\nprint(playlist[0])  # Track 1",
+      "Sports": "roster = ['Ali', 'Sara']\nroster.append('Zain')\nprint(roster[0])  # Ali",
+      "Default": "fruits = ['apple', 'banana']\nfruits.append('mango')\nprint(fruits[0])  # apple"
+    },
+    "exercise": {
+      "prompt": "Create a list with 2 items, append a 3rd item, and print the length of the list using len().",
+      "hobby_prompts": {
+        "Gaming": "Create a 2-item inventory list, append 'Map', and print len(inventory).",
+        "Music": "Create a 2-song playlist list, append 'Outro', and print len(playlist).",
+        "Sports": "Create a 2-player team list, append 'Keeper', and print len(team).",
+        "Default": "Create a 2-item list, append a 3rd item, and print len(items)."
+      },
+      "expected_output": "3"
+    },
+    "quiz_questions": [
+      {
+        "question": "What is the index of the first item in a Python list?",
+        "options": ["1", "0", "-1", "first"],
+        "answer": "0"
+      },
+      {
+        "question": "Which method adds an item to the end of a list?",
+        "options": [".add()", ".push()", ".append()", ".insert_end()"],
+        "answer": ".append()"
+      }
+    ],
+    "estimated_minutes": 20
+  },
+  {
+    "topic_id": "dictionaries",
+    "title": "Dictionaries",
+    "objective": "Store and look up data using key-value pairs in Python dictionaries.",
+    "lesson_text": "A dictionary stores data as key-value pairs inside curly braces, like user = {'name': 'Ali', 'age': 20}. You look up or update values using their key: user['name'].",
+    "hobby_examples": {
+      "Gaming": "hero = {'name': 'Archer', 'hp': 100}\nprint(hero['hp'])  # 100",
+      "Music": "song = {'title': 'Echo', 'bpm': 120}\nprint(song['bpm'])  # 120",
+      "Sports": "player = {'name': 'Amina', 'goals': 5}\nprint(player['goals'])  # 5",
+      "Default": "book = {'title': 'Python 101', 'pages': 150}\nprint(book['pages'])  # 150"
+    },
+    "exercise": {
+      "prompt": "Create a dictionary with keys 'name' and 'score', update 'score' to 95, and print it.",
+      "hobby_prompts": {
+        "Gaming": "Create a character dict with 'name' and 'power': 50, update 'power' to 95, and print dict['power'].",
+        "Music": "Create a track dict with 'name' and 'rating': 50, update 'rating' to 95, and print dict['rating'].",
+        "Sports": "Create an athlete dict with 'name' and 'score': 50, update 'score' to 95, and print dict['score'].",
+        "Default": "Create a dict with 'name' and 'score': 50, update 'score' to 95, and print dict['score']."
+      },
+      "expected_output": "95"
+    },
+    "quiz_questions": [
+      {
+        "question": "How are items stored in a Python dictionary?",
+        "options": ["By index only", "As key-value pairs", "In alphabetical order only", "As single values"],
+        "answer": "As key-value pairs"
+      },
+      {
+        "question": "How do you access the value for key 'score' in dict 'stats'?",
+        "options": ["stats.0", "stats('score')", "stats['score']", "stats->score"],
+        "answer": "stats['score']"
+      }
+    ],
+    "estimated_minutes": 20
+  }
+]
