@@ -353,6 +353,29 @@ class TestDiagnosticQuiz(unittest.TestCase):
         self.assertEqual(saved_scores["loops"], 0.0)
         self.assertTrue(all(row["quiz_type"] == "diagnostic" for row in rows))
 
+    def test_unanswered_questions_rejected_without_saving(self):
+        student = Student("Nadia", hobby="Music", level="Beginner", daily_minutes=30)
+        database.save_student_model(student, db_path=self.db_path)
+        topics = planner.load_topics()
+
+        incomplete_answers = {"variables_0": topics[0].quiz_questions[0]["answer"]}
+        self.assertEqual(app.count_unanswered(topics, incomplete_answers), 15)
+
+        with self.assertRaises(ValueError):
+            app.evaluate_and_save_diagnostic(
+                student, topics, incomplete_answers, db_path=self.db_path
+            )
+
+        conn = database.get_connection(self.db_path)
+        try:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM quiz_results WHERE student_id = ?;", (student.id,)
+            ).fetchone()[0]
+        finally:
+            conn.close()
+
+        self.assertEqual(count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

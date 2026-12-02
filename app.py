@@ -8,10 +8,27 @@ from models import LearningManager, Student
 import planner
 
 
+def count_unanswered(topics, selected_answers):
+    """Count how many diagnostic quiz questions have not been answered."""
+    missing = 0
+    for topic in topics:
+        for idx in range(len(topic.quiz_questions)):
+            key = f"{topic.topic_id}_{idx}"
+            if selected_answers.get(key) is None:
+                missing += 1
+    return missing
+
+
 def evaluate_and_save_diagnostic(
     student, topics, selected_answers, date_taken=None, db_path=database.DB_PATH
 ):
     """Grade selected quiz answers, evaluate gaps, and save results to SQLite."""
+    missing = count_unanswered(topics, selected_answers)
+    if missing > 0:
+        raise ValueError(
+            f"Please answer all diagnostic questions before submitting ({missing} unanswered)."
+        )
+
     date_str = str(date_taken or date.today().isoformat())
 
     correctness_by_topic = {}
@@ -90,6 +107,15 @@ def render_profile_page():
             )
 
 
+def _render_diagnostic_summary(topics, results):
+    """Display topic-by-topic diagnostic quiz scores and gap status."""
+    st.subheader("Diagnostic Summary")
+    for topic in topics:
+        info = results[topic.topic_id]
+        status = "Knowledge Gap (< 70%)" if info["is_gap"] else "Mastered (>= 70%)"
+        st.write(f"- **{topic.title}:** {info['score']}% — {status}")
+
+
 def render_diagnostic_quiz_page():
     """Render the Python diagnostic quiz and save topic-level results."""
     st.title("Python Diagnostic Quiz")
@@ -110,6 +136,17 @@ def render_diagnostic_quiz_page():
     )
 
     topics = planner.load_topics()
+    submitted_key = f"diagnostic_submitted_{selected_student.id}"
+    results_key = f"diagnostic_results_{selected_student.id}"
+
+    if st.session_state.get(submitted_key):
+        st.info(f"Diagnostic quiz already submitted for {selected_student.name}.")
+        _render_diagnostic_summary(topics, st.session_state[results_key])
+        if st.button("Retake Diagnostic Quiz"):
+            st.session_state.pop(submitted_key, None)
+            st.session_state.pop(results_key, None)
+            st.rerun()
+        return
 
     with st.form("diagnostic_quiz_form"):
         selected_answers = {}
@@ -120,22 +157,27 @@ def render_diagnostic_quiz_page():
                 selected_answers[key] = st.radio(
                     question["question"],
                     question["options"],
+                    index=None,
                     key=key,
                 )
 
         submitted = st.form_submit_button("Submit Diagnostic Quiz")
 
     if submitted:
+        missing = count_unanswered(topics, selected_answers)
+        if missing > 0:
+            st.warning(
+                f"Please answer all questions before submitting ({missing} unanswered)."
+            )
+            return
+
         results = evaluate_and_save_diagnostic(
             selected_student, topics, selected_answers
         )
+        st.session_state[submitted_key] = True
+        st.session_state[results_key] = results
         st.success(f"Diagnostic quiz results saved for {selected_student.name}!")
-
-        st.subheader("Diagnostic Summary")
-        for topic in topics:
-            info = results[topic.topic_id]
-            status = "Knowledge Gap (< 70%)" if info["is_gap"] else "Mastered (>= 70%)"
-            st.write(f"- **{topic.title}:** {info['score']}% — {status}")
+        _render_diagnostic_summary(topics, results)
 
 
 def main():
